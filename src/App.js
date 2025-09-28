@@ -26,9 +26,14 @@ function App() {
         </main>
 
         <nav className="bottom-menu">
-          <Link to="/">Map</Link>
-          <Link to="/messages">Messages</Link>
-          <Link to="/profile">Profile</Link>
+          <div className="grabber-container">
+            <div className="grabber" />
+          </div>
+          <div className="tabs">
+            <Link to="/">Map</Link>
+            <Link to="/messages">Messages</Link>
+            <Link to="/profile">Profile</Link>
+          </div>
         </nav>
       </div>
     </Router>
