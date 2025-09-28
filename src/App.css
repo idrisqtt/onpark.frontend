@@ -61,6 +61,10 @@ html, body, #root { height: 100%; }
   font-weight: 500;
 }
 
+.bottom-menu a.active {
+  color: #0ea5e9;
+}
+
 .App-logo {
   height: 40vmin;
   pointer-events: none;
@@ -94,4 +98,37 @@ html, body, #root { height: 100%; }
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Messages page */
+.messages-page { display:flex; gap: 0; height: 100%; min-height: 0; }
+.conv-panel { width: 280px; border-right: 1px solid #eee; min-width: 220px; }
+.conv-list { display:flex; flex-direction: column; overflow:auto; padding: 10px 8px; gap: 8px; height: 100%; }
+.conv-item { width: 100%; background:#fafafa; border:1px solid #eee; border-radius:12px; padding: 8px 10px; text-align:left; position:relative; }
+.conv-item.active { border-color:#0ea5e9; background:#f0f9ff; }
+.conv-item .conv-row { display:flex; justify-content:space-between; gap:8px; }
+.conv-item .conv-name { font-weight:600; }
+.conv-item .conv-time { color:#666; font-size:12px; }
+.conv-item .conv-preview { color:#555; font-size:13px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.conv-item .badge { position:absolute; top:-6px; right:-6px; background:#ef4444; color:#fff; font-size:10px; padding:2px 6px; border-radius:999px; }
+.conv-item .badge.new { background:#22c55e; }
+
+.chat { display:flex; flex-direction: column; min-height: 0; flex:1; }
+.chat-header { padding: 10px 12px; border-bottom:1px solid #eee; font-weight:600; }
+.messages { flex:1; overflow:auto; padding: 12px; display:flex; flex-direction: column; gap: 8px; background:#fff; }
+.bubble { max-width: 80%; padding: 10px 12px; border-radius: 14px; font-size: 14px; line-height: 1.3; position: relative; }
+.bubble.me { align-self: flex-end; background:#0ea5e9; color:#fff; border-bottom-right-radius: 4px; }
+.bubble.them { align-self: flex-start; background:#f3f4f6; color:#111; border-bottom-left-radius: 4px; }
+.bubble.system { align-self: center; background:#f1f5f9; color:#475569; font-size:12px; }
+.bubble.request { background:#fde68a; color:#111; }
+.bubble .actions { display:flex; gap:8px; margin-top:6px; }
+.bubble .actions .accept { border:1px solid #16a34a; background:#16a34a; color:#fff; border-radius:10px; padding:4px 8px; }
+.bubble .actions .decline { border:1px solid #ef4444; background:#ef4444; color:#fff; border-radius:10px; padding:4px 8px; }
+.composer { display:flex; gap:8px; padding:10px 12px; border-top:1px solid #eee; background:#fff; }
+.composer input { flex:1; padding:10px 12px; border-radius: 12px; border:1px solid #ddd; }
+.composer button { padding:10px 14px; border-radius: 12px; border:1px solid #0ea5e9; background:#0ea5e9; color:#fff; font-weight:600; }
+
+@media (max-width: 720px) {
+  .messages-page { flex-direction: column; }
+  .conv-panel { width: 100%; border-right: 0; border-bottom: 1px solid #eee; }
 }

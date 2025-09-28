@@ -1,6 +1,6 @@
 // src/App.tsx
-import { useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { BrowserRouter as Router, Routes, Route, NavLink } from "react-router-dom";
 import WebApp from "@twa-dev/sdk"; // Telegram Mini App SDK
 import "./App.css";
 
@@ -30,9 +30,9 @@ function App() {
             <div className="grabber" />
           </div>
           <div className="tabs">
-            <Link to="/">Map</Link>
-            <Link to="/messages">Messages</Link>
-            <Link to="/profile">Profile</Link>
+            <NavLink to="/" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
+            <MessagesTabLink />
+            <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
           </div>
         </nav>
       </div>
@@ -41,3 +41,32 @@ function App() {
 }
 
 export default App;
+
+// Small helper to show unread count from localStorage on the Messages tab
+function MessagesTabLink() {
+  const [count, setCount] = React.useState(0);
+  React.useEffect(() => {
+    const readCount = () => {
+      try {
+        const raw = localStorage.getItem("onpark_messages");
+        if (!raw) return setCount(0);
+        const data = JSON.parse(raw);
+        const sum = (data.conversations || []).reduce((acc, c) => acc + (c.unread || 0), 0);
+        setCount(sum);
+      } catch {
+        setCount(0);
+      }
+    };
+    readCount();
+    const id = setInterval(readCount, 1000);
+    const onStorage = (e) => { if (e.key === "onpark_messages") readCount(); };
+    window.addEventListener("storage", onStorage);
+    return () => { clearInterval(id); window.removeEventListener("storage", onStorage); };
+  }, []);
+
+  return (
+    <NavLink to="/messages" className={({ isActive }) => isActive ? "active" : undefined}>
+      Messages{count > 0 ? ` (${count})` : ""}
+    </NavLink>
+  );
+}
