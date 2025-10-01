@@ -63,6 +63,15 @@ function RequestsPage() {
   const [state, setState] = useState(() => load());
   const [input, setInput] = useState("");
   const scrollRef = useRef(null);
+  const photoFor = (id) => {
+    if (id === "anna") return "https://i.pravatar.cc/64?img=32";
+    if (id === "john") return "https://i.pravatar.cc/64?img=15";
+    return `https://i.pravatar.cc/64?u=${encodeURIComponent(String(id))}`;
+  };
+  const goProfile = (id) => {
+    try { window.location.href = `/profile?user=${encodeURIComponent(id)}`; }
+    catch { window.location.href = "/profile"; }
+  };
 
   useEffect(() => {
     save(state);
@@ -153,8 +162,15 @@ function RequestsPage() {
               className={`conv-item${state.selectedId === c.id ? " active" : ""}`}
               onClick={() => openConversation(c.id)}
             >
-              <div className="conv-row">
-                <div className="conv-name">{c.name}</div>
+              <div className="conv-row" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <img
+                  src={photoFor(c.id)}
+                  alt={c.name}
+                  title="View profile"
+                  onClick={(e) => { e.stopPropagation(); goProfile(c.id); }}
+                  style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", border: "1px solid #e5e7eb", cursor: "pointer" }}
+                />
+                <div className="conv-name" style={{ flex: 1 }}>{c.name}</div>
                 <div className="conv-time">{last ? timeShort(last.ts) : ""}</div>
               </div>
               <div className="conv-preview">
@@ -171,7 +187,25 @@ function RequestsPage() {
       {/* Chat view */}
       {selected && (
         <div className="chat">
-          <div className="chat-header">{selected.name}</div>
+          <div className="chat-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <img
+                src={photoFor(selected.id)}
+                alt={selected.name}
+                title="View profile"
+                onClick={() => goProfile(selected.id)}
+                style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", border: "1px solid #e5e7eb", cursor: "pointer" }}
+              />
+              <span>{selected.name}</span>
+            </div>
+            <button
+              onClick={() => goProfile(selected.id)}
+              title="View profile"
+              style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #ddd", background: "#fff", cursor: "pointer", fontSize: 12 }}
+            >
+              View Profile
+            </button>
+          </div>
           <div className="messages" id="scrollable" ref={scrollRef}>
             {selected.messages.map((m) => (
               <div
