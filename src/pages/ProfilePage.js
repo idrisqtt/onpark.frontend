@@ -9,6 +9,68 @@ function ProfilePage() {
   const [errors, setErrors] = useState({});
   const [savedMsg, setSavedMsg] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [lang, setLang] = useState(() => {
+    try { return localStorage.getItem("onpark_lang") || "ru"; } catch { return "ru"; }
+  });
+
+  // Translations (EN/RU/KZ)
+  const T = {
+    en: {
+      name: "Name",
+      age: "Age",
+      interests: "Interests",
+      changePhoto: "Change Photo",
+      edit: "Edit profile",
+      stopEdit: "Stop editing",
+      save: "Save",
+      saved: "Saved",
+      placeholderName: "Your name",
+      placeholderAge: "Your age",
+      placeholderInterest: "Type an interest and press Enter",
+      errName: "Name is required",
+      errAge: "Age must be between 16 and 120",
+      errInterests: "Add at least one interest",
+      avatarAlt: "avatar",
+      remove: "Remove",
+    },
+    ru: {
+      name: "Имя",
+      age: "Возраст",
+      interests: "Интересы",
+      changePhoto: "Изменить фото",
+      edit: "Редактировать профиль",
+      stopEdit: "Завершить редактирование",
+      save: "Сохранить",
+      saved: "Сохранено",
+      placeholderName: "Ваше имя",
+      placeholderAge: "Ваш возраст",
+      placeholderInterest: "Введите интерес и нажмите Enter",
+      errName: "Введите имя",
+      errAge: "Возраст должен быть от 16 до 120",
+      errInterests: "Добавьте хотя бы один интерес",
+      avatarAlt: "аватар",
+      remove: "Удалить",
+    },
+    kk: {
+      name: "Есім",
+      age: "Жасы",
+      interests: "Қызығушылықтар",
+      changePhoto: "Фотосуретті өзгерту",
+      edit: "Профильді өңдеу",
+      stopEdit: "Өңдеуді аяқтау",
+      save: "Сақтау",
+      saved: "Сақталды",
+      placeholderName: "Атыңыз",
+      placeholderAge: "Жасыңыз",
+      placeholderInterest: "Қызығушылықты енгізіп, Enter басыңыз",
+      errName: "Есім қажет",
+      errAge: "Жас 16-дан 120-ға дейін",
+      errInterests: "Кемінде бір қызығушылық қосыңыз",
+      avatarAlt: "аватар",
+      remove: "Жою",
+    },
+  };
+  const L = T[lang] || T.ru;
 
   // Load from localStorage
   useEffect(() => {
@@ -82,11 +144,26 @@ function ProfilePage() {
 
   return (
     <div className="profile-page" style={{ padding: 16, position: "relative" }}>
+      {/* Language switch (EN/RU/KZ) */}
+      <div style={{ position: "absolute", left: 16, top: 16, display: "flex", gap: 6 }}>
+        <button
+          onClick={() => { setLang("en"); try { localStorage.setItem("onpark_lang", "en"); } catch {} }}
+          style={{ padding: "6px 10px", borderRadius: 8, border: lang === "en" ? "2px solid #202124" : "1px solid #ddd", background: lang === "en" ? "#f1f3f4" : "#fff", fontSize: 12, cursor: "pointer" }}
+        >EN</button>
+        <button
+          onClick={() => { setLang("ru"); try { localStorage.setItem("onpark_lang", "ru"); } catch {} }}
+          style={{ padding: "6px 10px", borderRadius: 8, border: lang === "ru" ? "2px solid #202124" : "1px solid #ddd", background: lang === "ru" ? "#f1f3f4" : "#fff", fontSize: 12, cursor: "pointer" }}
+        >РУС</button>
+        <button
+          onClick={() => { setLang("kk"); try { localStorage.setItem("onpark_lang", "kk"); } catch {} }}
+          style={{ padding: "6px 10px", borderRadius: 8, border: lang === "kk" ? "2px solid #202124" : "1px solid #ddd", background: lang === "kk" ? "#f1f3f4" : "#fff", fontSize: 12, cursor: "pointer" }}
+        >ҚАЗ</button>
+      </div>
       {/* Avatar centered */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
         <img
           src={photo || undefined}
-          alt="avatar"
+          alt={L.avatarAlt}
           className="avatar"
           style={{
             width: 120,
@@ -108,7 +185,7 @@ function ProfilePage() {
               cursor: "pointer",
               fontSize: 12,
               background: "#fff",
-            }}>Change Photo</span>
+            }}>{L.changePhoto}</span>
           </label>
         )}
       </div>
@@ -116,13 +193,13 @@ function ProfilePage() {
       {/* Name and Age below avatar, full width */}
       <div style={{ marginTop: 16 }}>
         <div className="field" style={{ marginBottom: 12 }}>
-          <label style={{ display: "block", fontSize: 12, color: "#666", marginBottom: 6 }}>Name</label>
+          <label style={{ display: "block", fontSize: 12, color: "#666", marginBottom: 6 }}>{L.name}</label>
           {isEditing ? (
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
+              placeholder={L.placeholderName}
               style={{ width: "100%", padding: 12, borderRadius: 12, border: "1px solid #ddd" }}
             />
           ) : (
@@ -131,19 +208,19 @@ function ProfilePage() {
             </div>
           )}
           {errors.name && (
-            <div style={{ color: "#d00", fontSize: 12, marginTop: 6 }}>{errors.name}</div>
+            <div style={{ color: "#d00", fontSize: 12, marginTop: 6 }}>{L.errName}</div>
           )}
         </div>
 
         <div className="field" style={{ marginBottom: 12 }}>
-          <label style={{ display: "block", fontSize: 12, color: "#666", marginBottom: 6 }}>Age</label>
+          <label style={{ display: "block", fontSize: 12, color: "#666", marginBottom: 6 }}>{L.age}</label>
           {isEditing ? (
             <input
               type="number"
               min="0"
               value={age}
               onChange={(e) => setAge(e.target.value)}
-              placeholder="Your age"
+              placeholder={L.placeholderAge}
               style={{ width: "100%", padding: 12, borderRadius: 12, border: "1px solid #ddd" }}
             />
           ) : (
@@ -152,13 +229,13 @@ function ProfilePage() {
             </div>
           )}
           {errors.age && (
-            <div style={{ color: "#d00", fontSize: 12, marginTop: 6 }}>{errors.age}</div>
+            <div style={{ color: "#d00", fontSize: 12, marginTop: 6 }}>{L.errAge}</div>
           )}
         </div>
       </div>
 
       <div className="field" style={{ marginTop: 20 }}>
-        <label style={{ display: "block", fontSize: 12, color: "#666", marginBottom: 6 }}>Interests</label>
+        <label style={{ display: "block", fontSize: 12, color: "#666", marginBottom: 6 }}>{L.interests}</label>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
           {interests.map((v) => (
             <span key={v} style={{
@@ -173,7 +250,7 @@ function ProfilePage() {
             }}>
               {v}
               {isEditing && (
-                <button onClick={() => removeInterest(v)} style={{ border: 0, background: "transparent", cursor: "pointer", color: "#888" }}>×</button>
+                <button onClick={() => removeInterest(v)} title={L.remove} style={{ border: 0, background: "transparent", cursor: "pointer", color: "#888" }}>×</button>
               )}
             </span>
           ))}
@@ -184,12 +261,12 @@ function ProfilePage() {
             value={interestInput}
             onChange={(e) => setInterestInput(e.target.value)}
             onKeyDown={onInterestKeyDown}
-            placeholder="Type an interest and press Enter"
+            placeholder={L.placeholderInterest}
             style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
           />
         )}
         {errors.interests && (
-          <div style={{ color: "#d00", fontSize: 12, marginTop: 6 }}>{errors.interests}</div>
+          <div style={{ color: "#d00", fontSize: 12, marginTop: 6 }}>{L.errInterests}</div>
         )}
       </div>
 
@@ -207,15 +284,16 @@ function ProfilePage() {
               cursor: "pointer",
             }}
           >
-            Save
+            {L.save}
           </button>
-          {savedMsg && <span style={{ color: "#16a34a", fontSize: 14 }}>{savedMsg}</span>}
+          {savedMsg && <span style={{ color: "#16a34a", fontSize: 14 }}>{L.saved}</span>}
         </div>
       ) : null}
 
       {/* Edit toggle button (pen icon) */}
       <button
-        aria-label={isEditing ? "Stop editing" : "Edit profile"}
+        aria-label={isEditing ? L.stopEdit : L.edit}
+        title={isEditing ? L.stopEdit : L.edit}
         onClick={() => setIsEditing((v) => !v)}
         style={{
           position: "absolute",

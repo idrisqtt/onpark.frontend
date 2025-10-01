@@ -45,6 +45,59 @@ You can learn more in the [Create React App documentation](https://facebook.gith
 
 To learn React, check out the [React documentation](https://reactjs.org/).
 
+## App Architecture and Features
+
+This app is a Telegram‑style mini app with a map, messages, and profile.
+
+Routes
+
+- `/` — Map view rendered by `src/pages/MapPage.js`
+- `/messages` — Simple mock chat in `src/pages/RequestsPage.js`
+- `/profile` — Profile editor and language switch in `src/pages/ProfilePage.js`
+
+Map Page (`src/pages/MapPage.js`)
+
+- Google Maps loader: injects the Maps JS API script at runtime. Configure your API key via `REACT_APP_GOOGLE_MAPS_API_KEY`. If absent, the map still loads (but may be restricted).
+- User location: “Locate Me” button uses the Geolocation API. Drops a blue marker with an accuracy circle and recenters the map.
+- Status selector: Four statuses (Coffee ☕, Walk 🚶, Travel ✈️, Away 🚫) shown as colored circle buttons at the top‑right. The selected status colors your location marker.
+- Shareable spot: Selecting Coffee/Walk/Travel prompts you to tap the map to pick a location, then asks for an inviting message. A marker is created with an InfoWindow that shows your status + message and a clickable avatar (links to `/profile`). The spot persists in `localStorage` and is restored on load.
+- Mock users: When you press “Locate Me” the first time, two nearby mock users (with placeholder photos) are spawned. Clicking their markers shows an InfoWindow with avatar, name, status, and a “Send Request” button.
+- Localization: UI strings on the map (buttons, prompts, labels) read the selected language from `localStorage:onpark_lang` and support English (en), Russian (ru), and Kazakh (kk).
+
+Profile Page (`src/pages/ProfilePage.js`)
+
+- Language switch: Buttons for EN / РУС / ҚАЗ at the top‑left. The choice is saved to `localStorage:onpark_lang` and used across the app.
+- Profile data: Name, age, interests, and an optional photo (stored as a data URL). Saved to `localStorage:profile`. The map uses this photo on your shared spot if present.
+- Validation: Basic checks for name, age range, and at least one interest.
+
+Messages Page (`src/pages/RequestsPage.js`)
+
+- Mock conversations persisted in `localStorage:onpark_messages` with “new/unread” badges, a chat view, and simple request accept/decline actions.
+
+Persistence (localStorage keys)
+
+- `onpark_lang` — current language code (`en`/`ru`/`kk`).
+- `onpark_status` — current status key (`coffee`/`walk`/`travel`/`away`).
+- `onpark_my_spot` — shared spot payload: `{ statusKey, lat, lng, message }`.
+- `profile` — profile payload: `{ name, age, photo, interests[] }`.
+- `onpark_messages` — messages model used by the mock Requests page.
+
+Setup
+
+- Create a `.env` file at the project root and add:
+
+  ```bash
+  REACT_APP_GOOGLE_MAPS_API_KEY=YOUR_KEY
+  ```
+
+- Run `npm start` and open the app. Use the Profile page to choose language and set a profile photo if desired.
+
+Security & Notes
+
+- The invite message is inserted into a Google Maps InfoWindow as HTML. If you ever source this text from other users or a backend, sanitize or escape it to prevent XSS.
+- The map currently injects the Maps script directly. If you need stricter CSP, consider hosting a loader or using a wrapper library.
+- Leaflet was replaced by Google Maps; dependencies `leaflet`/`react-leaflet` can be removed from `package.json` if no longer needed.
+
 ### Code Splitting
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
