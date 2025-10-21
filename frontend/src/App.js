@@ -1,0 +1,89 @@
+// src/App.tsx
+import React, { useEffect, useState } from "react";
+import { BrowserRouter as Router, Routes, Route, NavLink } from "react-router-dom";
+import WebApp from "@twa-dev/sdk"; // Telegram Mini App SDK
+import "./App.css";
+
+import MapPage from "./pages/MapPage";
+import RequestsPage from "./pages/RequestsPage";
+import ProfilePage from "./pages/ProfilePage";
+import api from "./api/client";
+import { ToastProvider } from "./components/ToastProvider";
+import { StoreProvider } from "./state/Store";
+
+const USE_API = process.env.REACT_APP_USE_API === "1";
+
+function App() {
+  useEffect(() => {
+    WebApp.ready();
+  }, []);
+
+  return (
+    <StoreProvider>
+      <ToastProvider>
+        <Router>
+          <div className="app">
+          <header className="header">Hello 👋</header>
+          <main className="content">
+            <Routes>
+              <Route path="/" element={<MapPage />} />
+              <Route path="/messages" element={<RequestsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+            </Routes>
+          </main>
+
+          <nav className="bottom-menu">
+            <div className="grabber-container">
+              <div className="grabber" />
+            </div>
+            <div className="tabs">
+              <NavLink to="/" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
+              <MessagesTabLink />
+              <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
+            </div>
+          </nav>
+          </div>
+        </Router>
+      </ToastProvider>
+    </StoreProvider>
+  );
+}
+
+export default App;
+
+// Small helper to show unread count from localStorage on the Messages tab
+function MessagesTabLink() {
+  const [count, setCount] = React.useState(0);
+  React.useEffect(() => {
+    const readCount = async () => {
+      if (USE_API) {
+        try {
+          const convs = await api.listConversations();
+          const sum = (convs || []).reduce((acc, c) => acc + (c.unread || 0), 0);
+          setCount(sum);
+          return;
+        } catch {}
+      }
+      try {
+        const raw = localStorage.getItem("onpark_messages");
+        if (!raw) return setCount(0);
+        const data = JSON.parse(raw);
+        const sum = (data.conversations || []).reduce((acc, c) => acc + (c.unread || 0), 0);
+        setCount(sum);
+      } catch {
+        setCount(0);
+      }
+    };
+    readCount();
+    const id = setInterval(readCount, 2000);
+    const onStorage = (e) => { if (e.key === "onpark_messages") readCount(); };
+    window.addEventListener("storage", onStorage);
+    return () => { clearInterval(id); window.removeEventListener("storage", onStorage); };
+  }, []);
+
+  return (
+    <NavLink to="/messages" className={({ isActive }) => isActive ? "active" : undefined}>
+      Messages{count > 0 ? ` (${count})` : ""}
+    </NavLink>
+  );
+}
