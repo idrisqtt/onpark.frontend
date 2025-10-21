@@ -1,36 +1,26 @@
-# Top-level ignores for this repo (React/Node projects)
-
-# dependencies
+# React app
 node_modules/
+build/
+dist/
+coverage/
+.env
+.env*.local
+.eslintcache
+.parcel-cache
+.cache/
+.temp/
+.turbo/
+.next/
+.vercel/
+out/
 
-# logs
+# Logs
 logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-
-# env files
-.env
-.env*.local
-
-# build output
-build/
-dist/
-coverage/
-
-# caches
-.eslintcache
-.parcel-cache
-.cache/
-.temp/
-.turbo/
-
-# framework/platform
-.next/
-.vercel/
-out/
 
 # OS/editor
 .DS_Store

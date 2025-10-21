@@ -7,6 +7,11 @@ import "./App.css";
 import MapPage from "./pages/MapPage";
 import RequestsPage from "./pages/RequestsPage";
 import ProfilePage from "./pages/ProfilePage";
+import api from "./api/client";
+import { ToastProvider } from "./components/ToastProvider";
+import { StoreProvider } from "./state/Store";
+
+const USE_API = process.env.REACT_APP_USE_API === "1";
 
 function App() {
   useEffect(() => {
@@ -14,29 +19,33 @@ function App() {
   }, []);
 
   return (
-    <Router>
-      <div className="app">
-        <header className="header">Hello 👋</header>
-        <main className="content">
-          <Routes>
-            <Route path="/" element={<MapPage />} />
-            <Route path="/messages" element={<RequestsPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-          </Routes>
-        </main>
+    <StoreProvider>
+      <ToastProvider>
+        <Router>
+          <div className="app">
+          <header className="header">Hello 👋</header>
+          <main className="content">
+            <Routes>
+              <Route path="/" element={<MapPage />} />
+              <Route path="/messages" element={<RequestsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+            </Routes>
+          </main>
 
-        <nav className="bottom-menu">
-          <div className="grabber-container">
-            <div className="grabber" />
+          <nav className="bottom-menu">
+            <div className="grabber-container">
+              <div className="grabber" />
+            </div>
+            <div className="tabs">
+              <NavLink to="/" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
+              <MessagesTabLink />
+              <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
+            </div>
+          </nav>
           </div>
-          <div className="tabs">
-            <NavLink to="/" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
-            <MessagesTabLink />
-            <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
-          </div>
-        </nav>
-      </div>
-    </Router>
+        </Router>
+      </ToastProvider>
+    </StoreProvider>
   );
 }
 
@@ -46,7 +55,15 @@ export default App;
 function MessagesTabLink() {
   const [count, setCount] = React.useState(0);
   React.useEffect(() => {
-    const readCount = () => {
+    const readCount = async () => {
+      if (USE_API) {
+        try {
+          const convs = await api.listConversations();
+          const sum = (convs || []).reduce((acc, c) => acc + (c.unread || 0), 0);
+          setCount(sum);
+          return;
+        } catch {}
+      }
       try {
         const raw = localStorage.getItem("onpark_messages");
         if (!raw) return setCount(0);
@@ -58,7 +75,7 @@ function MessagesTabLink() {
       }
     };
     readCount();
-    const id = setInterval(readCount, 1000);
+    const id = setInterval(readCount, 2000);
     const onStorage = (e) => { if (e.key === "onpark_messages") readCount(); };
     window.addEventListener("storage", onStorage);
     return () => { clearInterval(id); window.removeEventListener("storage", onStorage); };

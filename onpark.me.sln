@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OnPark.Api", "backend\OnPark.Api.csproj", "{7BF96A0F-2B54-DC90-B487-AEAA2031405C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7BF96A0F-2B54-DC90-B487-AEAA2031405C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7BF96A0F-2B54-DC90-B487-AEAA2031405C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7BF96A0F-2B54-DC90-B487-AEAA2031405C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7BF96A0F-2B54-DC90-B487-AEAA2031405C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {3567FB20-3187-4FD4-87D3-53A1BB5080DD}
+	EndGlobalSection
+EndGlobal

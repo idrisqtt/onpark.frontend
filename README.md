@@ -1,123 +1,43 @@
-# Getting Started with Create React App
+# onpark.me Frontend
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Single-repo React app for the onpark mini-app experience. The backend has been split out, so everything you need to build and run the UI now lives at the repository root.
 
-## Available Scripts
+## Quick Start
 
-In the project directory, you can run:
+```bash
+npm install    # first run
+npm start
+```
 
-### `npm start`
+The dev server listens on <http://localhost:3000>. Edits in `src/` hot reload automatically.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Scripts
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+- `npm start` – run the development server.
+- `npm test` – launch the interactive Jest runner.
+- `npm run build` – create a production build in `build/`.
+- `npm run eject` – copy CRA configuration in-place (one-way; avoid unless you need it).
 
-### `npm test`
+## Environment
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Create a `.env` file at the repo root:
 
-### `npm run build`
+```bash
+REACT_APP_GOOGLE_MAPS_API_KEY=your_key
+REACT_APP_API_BASE=http://localhost:5088   # optional if you stand up the API separately
+REACT_APP_API_MOCK=1                       # set to 0 to force live API calls
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Feature Overview
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+- **Map (`src/pages/MapPage.js`)** – Google Maps integration, live geolocation, shareable status markers, mocked nearby users, and localization (`onpark_lang`).
+- **Messages (`src/pages/RequestsPage.js`)** – localStorage-backed mock conversations with accept/decline actions and unread badges.
+- **Profile (`src/pages/ProfilePage.js`)** – name/age/interest editor with avatar upload and multilingual UI controls.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Key localStorage keys: `onpark_lang`, `onpark_status`, `onpark_my_spot`, `profile`, `onpark_messages`.
 
-### `npm run eject`
+Security note: invite messages render inside a Google Maps InfoWindow as HTML. Sanitize any user-generated content before injecting it.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Backend
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-## App Architecture and Features
-
-This app is a Telegram‑style mini app with a map, messages, and profile.
-
-Routes
-
-- `/` — Map view rendered by `src/pages/MapPage.js`
-- `/messages` — Simple mock chat in `src/pages/RequestsPage.js`
-- `/profile` — Profile editor and language switch in `src/pages/ProfilePage.js`
-
-Map Page (`src/pages/MapPage.js`)
-
-- Google Maps loader: injects the Maps JS API script at runtime. Configure your API key via `REACT_APP_GOOGLE_MAPS_API_KEY`. If absent, the map still loads (but may be restricted).
-- User location: “Locate Me” button uses the Geolocation API. Drops a blue marker with an accuracy circle and recenters the map.
-- Status selector: Four statuses (Coffee ☕, Walk 🚶, Travel ✈️, Away 🚫) shown as colored circle buttons at the top‑right. The selected status colors your location marker.
-- Shareable spot: Selecting Coffee/Walk/Travel prompts you to tap the map to pick a location, then asks for an inviting message. A marker is created with an InfoWindow that shows your status + message and a clickable avatar (links to `/profile`). The spot persists in `localStorage` and is restored on load.
-- Mock users: When you press “Locate Me” the first time, two nearby mock users (with placeholder photos) are spawned. Clicking their markers shows an InfoWindow with avatar, name, status, and a “Send Request” button.
-- Localization: UI strings on the map (buttons, prompts, labels) read the selected language from `localStorage:onpark_lang` and support English (en), Russian (ru), and Kazakh (kk).
-
-Profile Page (`src/pages/ProfilePage.js`)
-
-- Language switch: Buttons for EN / РУС / ҚАЗ at the top‑left. The choice is saved to `localStorage:onpark_lang` and used across the app.
-- Profile data: Name, age, interests, and an optional photo (stored as a data URL). Saved to `localStorage:profile`. The map uses this photo on your shared spot if present.
-- Validation: Basic checks for name, age range, and at least one interest.
-
-Messages Page (`src/pages/RequestsPage.js`)
-
-- Mock conversations persisted in `localStorage:onpark_messages` with “new/unread” badges, a chat view, and simple request accept/decline actions.
-
-Persistence (localStorage keys)
-
-- `onpark_lang` — current language code (`en`/`ru`/`kk`).
-- `onpark_status` — current status key (`coffee`/`walk`/`travel`/`away`).
-- `onpark_my_spot` — shared spot payload: `{ statusKey, lat, lng, message }`.
-- `profile` — profile payload: `{ name, age, photo, interests[] }`.
-- `onpark_messages` — messages model used by the mock Requests page.
-
-Setup
-
-- Create a `.env` file at the project root and add:
-
-  ```bash
-  REACT_APP_GOOGLE_MAPS_API_KEY=YOUR_KEY
-  ```
-
-- Run `npm start` and open the app. Use the Profile page to choose language and set a profile photo if desired.
-
-Security & Notes
-
-- The invite message is inserted into a Google Maps InfoWindow as HTML. If you ever source this text from other users or a backend, sanitize or escape it to prevent XSS.
-- The map currently injects the Maps script directly. If you need stricter CSP, consider hosting a loader or using a wrapper library.
-- Leaflet was replaced by Google Maps; dependencies `leaflet`/`react-leaflet` can be removed from `package.json` if no longer needed.
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+The previous `.NET` backend has been removed from this repository. If you still run it separately, point `REACT_APP_API_BASE` at that service; otherwise leave mock mode enabled and the app will work entirely client-side.

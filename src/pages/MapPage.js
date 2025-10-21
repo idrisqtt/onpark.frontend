@@ -1,5 +1,14 @@
 // src/pages/MapPage.js
 import React from "react";
+import { getLang, getStrings } from "../i18n";
+import { loadGoogleMaps } from "../lib/maps";
+import Button from "../components/Button";
+import Modal from "../components/Modal";
+import Avatar from "../components/Avatar";
+import api from "../api/client";
+import { useToast } from "../components/ToastProvider";
+
+const USE_API = process.env.REACT_APP_USE_API === "1";
 
 const users = [
   {
@@ -8,6 +17,8 @@ const users = [
     lat: 51.505,
     lng: -0.09,
     status: "Coffee?",
+    statusKey: "coffee",
+    gender: "female",
     photo: "https://i.pravatar.cc/64?img=32",
   },
   {
@@ -16,6 +27,8 @@ const users = [
     lat: 51.51,
     lng: -0.1,
     status: "Walk?",
+    statusKey: "walk",
+    gender: "male",
     photo: "https://i.pravatar.cc/64?img=15",
   },
 ];
@@ -35,57 +48,60 @@ function MapPage() {
   const [inviteText, setInviteText] = React.useState("");
   const pendingSpotRef = React.useRef(null); // { pos, statusKey }
   const spawnedMockRef = React.useRef(false);
+  const profileCacheRef = React.useRef({ gender: "anon", photo: "" });
+  const GENDER_COLORS = { male: "#1a73e8", female: "#e91e63", anon: "#f4b400" };
+  const toast = useToast();
 
-  // Language (EN/RU/KZ) with simple inline translations
-  const [lang, setLang] = React.useState(() => {
-    try { return localStorage.getItem("onpark_lang") || "ru"; } catch { return "ru"; }
-  });
-  const T = {
-    en: {
-      status: { coffee: "Coffee", walk: "Walk", travel: "Travel", away: "Away" },
-      locateMe: "Locate Me",
-      locating: "Locating…",
-      sendRequest: "Send Request",
-      promptPick: (s) => `Tap on the map to set your ${s} location`,
-      inviteTitle: "Write an inviting message",
-      inviteHelp: "Others will see this at your chosen spot.",
-      cancel: "Cancel",
-      save: "Save",
-      viewProfile: "View profile",
-      ru: "Рус",
-      kk: "Қаз",
-      en: "Eng",
-    },
-    ru: {
-      status: { coffee: "Кофе", walk: "Прогулка", travel: "Путешествие", away: "Недоступен" },
-      locateMe: "Где я",
-      locating: "Определение…",
-      sendRequest: "Отправить запрос",
-      promptPick: (s) => `Нажмите на карту, чтобы указать место для ${s}`,
-      inviteTitle: "Напишите приглашение",
-      inviteHelp: "Это увидят другие пользователи в выбранной точке.",
-      cancel: "Отмена",
-      save: "Сохранить",
-      viewProfile: "Открыть профиль",
-      ru: "Рус",
-      kk: "Қаз",
-    },
-    kk: {
-      status: { coffee: "Кофе", walk: "Серуен", travel: "Саяхат", away: "Қолжетімсіз" },
-      locateMe: "Менің орным",
-      locating: "Анықталуда…",
-      sendRequest: "Сұраныс жіберу",
-      promptPick: (s) => `Картаға түртіп, ${s} орнын көрсетіңіз`,
-      inviteTitle: "Шақыру хабарламасы",
-      inviteHelp: "Бұл хабарды таңдаған жерде басқалар көреді.",
-      cancel: "Болдырмау",
-      save: "Сақтау",
-      viewProfile: "Профильді ашу",
-      ru: "Рус",
-      kk: "Қаз",
-    },
-  };
-  const L = T[lang] || T.ru;
+  function getProfileGender() {
+    try {
+      const raw = localStorage.getItem("profile");
+      if (!raw) return "anon";
+      const p = JSON.parse(raw);
+      return p && p.gender ? String(p.gender) : "anon";
+    } catch { return "anon"; }
+  }
+
+  function makeMarkerIcon(gmaps, { emoji, borderColor, size = 36 }) {
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+      <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="28" fill="#ffffff" stroke="${borderColor}" stroke-width="6" />
+        <text x="32" y="41" font-size="28" text-anchor="middle">${emoji || "•"}</text>
+      </svg>`;
+    const url = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    return {
+      url,
+      scaledSize: new gmaps.Size(size, size),
+      anchor: new gmaps.Point(size / 2, size / 2),
+    };
+  }
+
+  // Language (EN/RU/KZ) via shared i18n
+  const [lang, setLangState] = React.useState(() => getLang());
+  React.useEffect(() => {
+    const onChange = () => setLangState(getLang());
+    window.addEventListener("storage", onChange);
+    window.addEventListener("i18n:change", onChange);
+    return () => {
+      window.removeEventListener("storage", onChange);
+      window.removeEventListener("i18n:change", onChange);
+    };
+  }, []);
+  React.useEffect(() => {
+    if (!USE_API) return;
+    let alive = true;
+    (async () => {
+      try {
+        const id = toast.add({ message: "Loading profile…", duration: 800 });
+        const p = await api.getProfile();
+        if (!alive || !p) return;
+        profileCacheRef.current = { gender: p.gender || "anon", photo: p.photo || "" };
+      } catch {
+        toast.add({ message: "Failed to load profile", type: "error" });
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+  const L = getStrings(lang);
   const statusLabel = (key) => (L.status[key] || key);
 
   // Status toggles (top-right)
@@ -107,33 +123,7 @@ function MapPage() {
     return found ? found.color : "#db4437";
   }, [status]);
 
-  // Simple loader to inject Google Maps JS API if needed
-  const loadGoogleMaps = React.useCallback(() => {
-    return new Promise((resolve, reject) => {
-      if (window.google && window.google.maps) {
-        resolve(window.google.maps);
-        return;
-      }
-      const existing = document.querySelector('script[data-role="google-maps-api"]');
-      if (existing) {
-        existing.addEventListener("load", () => resolve(window.google.maps));
-        existing.addEventListener("error", reject);
-        return;
-      }
-
-      const apiKey = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || ""; // set in env
-      const script = document.createElement("script");
-      script.type = "text/javascript";
-      script.async = true;
-      script.defer = true;
-      script.dataset.role = "google-maps-api";
-      const base = "https://maps.googleapis.com/maps/api/js";
-      script.src = apiKey ? `${base}?key=${apiKey}` : base;
-      script.onload = () => resolve(window.google.maps);
-      script.onerror = (e) => reject(e);
-      document.head.appendChild(script);
-    });
-  }, []);
+  // Loader moved to src/lib/maps
 
   React.useEffect(() => {
     let cancelled = false;
@@ -157,14 +147,19 @@ function MapPage() {
             title: u.name,
           });
 
+          // Marker icon with status emoji + gender border
+          const def = STATUS.find((s) => s.key === u.statusKey) || STATUS[0];
+          const genderColor = GENDER_COLORS[u.gender] || GENDER_COLORS.anon;
+          marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: genderColor }));
+
           const photo = u.photo || "https://i.pravatar.cc/64?u=" + encodeURIComponent(String(u.id));
           const content = `
             <div style="min-width:200px; display:flex; align-items:flex-start; gap:10px">
-              <img id="avatar-user-${u.id}" src="${photo}" alt="${u.name}" title="${L.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
+              <img id="avatar-user-${u.id}" src="${photo}" alt="${u.name}" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
               <div style="line-height:1.3; min-width:0">
                 <div><strong>${u.name}</strong></div>
-                <div style="color:#5f6368; word-break:break-word;">${u.status || ""}</div>
-                <button id="send-${u.id}" style="margin-top:6px">${L.sendRequest}</button>
+                <div style="color:#5f6368; word-break:break-word;">${u.statusKey ? (L.status[u.statusKey] || u.statusKey) : (u.status || "")}</div>
+                <button id="send-${u.id}" style="margin-top:6px">${L.map.sendRequest}</button>
               </div>
             </div>
           `;
@@ -199,8 +194,52 @@ function MapPage() {
         });
         markersRef.current = created;
 
-        // Restore my shared spot if saved
-        try {
+        // Restore my shared spot from API when enabled
+        if (USE_API) {
+          (async () => {
+            try {
+              const tid = toast.add({ message: "Loading spots…", duration: 0 });
+              const list = await api.listNearbySpots();
+              const mine = list.find((s) => s.userId === "me");
+              if (!mine) return;
+              const statusDef = STATUS.find((s) => s.key === mine.status);
+              const icon = {
+                path: gmaps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: statusDef ? statusDef.color : "#1a73e8",
+                fillOpacity: 1,
+                strokeColor: "white",
+                strokeWeight: 2,
+              };
+              mySpotMarkerRef.current = new gmaps.Marker({
+                position: mine.position,
+                map,
+                title: `${statusDef ? statusLabel(statusDef.key) : "Spot"}`,
+                icon,
+              });
+              const mePhoto = profileCacheRef.current.photo || "";
+              const fallback = "https://i.pravatar.cc/64?u=self";
+              const msg = mine.message ? String(mine.message) : "";
+              const content = `
+                <div style=\"min-width:220px; display:flex; align-items:flex-start; gap:10px\">\n                  <img id=\"avatar-me\" src=\"${mePhoto || fallback}\" alt=\"You\" title=\"${L.map.viewProfile}\" style=\"width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)\" />\n                  <div style=\"line-height:1.3; min-width:0\">\n                    <div><strong>${statusDef ? statusDef.icon + " " + statusLabel(statusDef.key) : "Spot"}</strong></div>\n                    ${msg ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${msg}</div>` : ""}\n                  </div>\n                </div>
+              `;
+              mySpotInfoRef.current = new gmaps.InfoWindow({ content });
+              mySpotMarkerRef.current.addListener("click", () => {
+                mySpotInfoRef.current.open({ anchor: mySpotMarkerRef.current, map });
+              });
+              gmaps.event.addListener(mySpotInfoRef.current, "domready", () => {
+                const avatar = document.getElementById("avatar-me");
+                if (avatar) avatar.onclick = () => { window.location.href = "/profile"; };
+              });
+              toast.remove(tid);
+            } catch {
+              toast.add({ message: "Failed to load spots", type: "error" });
+            }
+          })();
+        }
+
+        // Restore my shared spot from localStorage (when API disabled)
+        if (!USE_API) try {
           const raw = localStorage.getItem("onpark_my_spot");
           if (raw) {
             const saved = JSON.parse(raw);
@@ -233,7 +272,7 @@ function MapPage() {
               const fallback = "https://i.pravatar.cc/64?u=self";
               const msg = saved.message ? String(saved.message) : "";
               const content = `
-                <div style=\"min-width:220px; display:flex; align-items:flex-start; gap:10px\">\n                  <img id=\"avatar-me\" src=\"${mePhoto || fallback}\" alt=\"You\" title=\"${L.viewProfile}\" style=\"width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)\" />\n                  <div style=\"line-height:1.3; min-width:0\">\n                    <div><strong>${statusDef ? statusDef.icon + " " + statusLabel(statusDef.key) : "Spot"}</strong></div>\n                    ${msg ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${msg}</div>` : ""}\n                  </div>\n                </div>
+                <div style=\"min-width:220px; display:flex; align-items:flex-start; gap:10px\">\n                  <img id=\"avatar-me\" src=\"${mePhoto || fallback}\" alt=\"You\" title=\"${L.map.viewProfile}\" style=\"width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)\" />\n                  <div style=\"line-height:1.3; min-width:0\">\n                    <div><strong>${statusDef ? statusDef.icon + " " + statusLabel(statusDef.key) : "Spot"}</strong></div>\n                    ${msg ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${msg}</div>` : ""}\n                  </div>\n                </div>
               `;
               mySpotInfoRef.current = new gmaps.InfoWindow({ content });
               mySpotMarkerRef.current.addListener("click", () => {
@@ -246,6 +285,29 @@ function MapPage() {
             }
           }
         } catch {}
+
+        // Also display other users' spots from API when enabled
+        if (USE_API) {
+          (async () => {
+            try {
+              const list = await api.listNearbySpots();
+              list.filter((s) => s.userId !== "me").forEach((spot) => {
+                const def = STATUS.find((st) => st.key === spot.status) || STATUS[0];
+                const marker = new gmaps.Marker({ position: spot.position, map, title: statusLabel(def.key) });
+                // Gender unknown → anon border
+                marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
+                const content = `
+                  <div style=\"min-width:200px; line-height:1.3\">\n                    <div><strong>${def.icon} ${statusLabel(def.key)}</strong></div>\n                    ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                  </div>
+                `;
+                const info = new gmaps.InfoWindow({ content });
+                marker.addListener("click", () => info.open({ anchor: marker, map }));
+                markersRef.current.push({ marker, info });
+              });
+            } catch {
+              toast.add({ message: "Failed to load spots", type: "error" });
+            }
+          })();
+        }
       })
       .catch((e) => {
         // eslint-disable-next-line no-console
@@ -300,26 +362,18 @@ function MapPage() {
         const map = mapInstanceRef.current;
         const position = { lat: latitude, lng: longitude };
 
-        // Create or update the user's marker, use status color
+        // Create or update the user's marker with emoji and gender border
         if (!userMarkerRef.current) {
-          userMarkerRef.current = new gmaps.Marker({
-            position,
-            map,
-            title: "Your location",
-            icon: {
-              path: gmaps.SymbolPath.CIRCLE,
-              scale: 8,
-              fillColor: activeColor,
-              fillOpacity: 1,
-              strokeColor: "white",
-              strokeWeight: 2,
-            },
-          });
+          userMarkerRef.current = new gmaps.Marker({ position, map, title: "Your location" });
+          const def = STATUS.find((s) => s.key === status) || STATUS[0];
+          const borderColor = GENDER_COLORS[getProfileGender()] || GENDER_COLORS.anon;
+          userMarkerRef.current.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor }));
         } else {
           userMarkerRef.current.setPosition(position);
           userMarkerRef.current.setMap(map);
-          const icon = userMarkerRef.current.getIcon() || {};
-          userMarkerRef.current.setIcon({ ...icon, fillColor: activeColor });
+          const def = STATUS.find((s) => s.key === status) || STATUS[0];
+          const borderColor = GENDER_COLORS[getProfileGender()] || GENDER_COLORS.anon;
+          userMarkerRef.current.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor }));
         }
 
         // Accuracy circle (~radius in meters)
@@ -350,8 +404,8 @@ function MapPage() {
           const baseLat = position.lat;
           const baseLng = position.lng;
           const offsets = [
-            { dLat: 0.0007, dLng: 0.0009, name: "Ella", status: "Coffee?", photo: "https://i.pravatar.cc/64?img=47" },
-            { dLat: -0.0006, dLng: 0.0005, name: "Max", status: "Walk?", photo: "https://i.pravatar.cc/64?img=12" },
+            { dLat: 0.0007, dLng: 0.0009, name: "Ella", status: "Coffee?", statusKey: "coffee", gender: "female", photo: "https://i.pravatar.cc/64?img=47" },
+            { dLat: -0.0006, dLng: 0.0005, name: "Max", status: "Walk?", statusKey: "walk", gender: "male", photo: "https://i.pravatar.cc/64?img=12" },
           ];
           offsets.forEach((o, i) => {
             const u = {
@@ -367,14 +421,17 @@ function MapPage() {
               map,
               title: u.name,
             });
+            const def2 = STATUS.find((s) => s.key === (o.statusKey || "")) || STATUS[0];
+            const border2 = GENDER_COLORS[o.gender] || GENDER_COLORS.anon;
+            marker.setIcon(makeMarkerIcon(gmaps, { emoji: def2.icon, borderColor: border2 }));
             const photo = u.photo || "https://i.pravatar.cc/64?u=" + encodeURIComponent(String(u.id));
             const content = `
               <div style="min-width:200px; display:flex; align-items:flex-start; gap:10px">
-                <img id="avatar-user-${u.id}" src="${photo}" alt="${u.name}" title="${L.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
+                <img id="avatar-user-${u.id}" src="${photo}" alt="${u.name}" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
                 <div style="line-height:1.3; min-width:0">
                   <div><strong>${u.name}</strong></div>
-                  <div style="color:#5f6368; word-break:break-word;">${u.status || ""}</div>
-                  <button id="send-${u.id}" style="margin-top:6px">${L.sendRequest}</button>
+                  <div style="color:#5f6368; word-break:break-word;">${o.statusKey ? (L.status[o.statusKey] || o.statusKey) : (u.status || "")}</div>
+                  <button id="send-${u.id}" style="margin-top:6px">${L.map.sendRequest}</button>
                 </div>
               </div>
             `;
@@ -411,8 +468,10 @@ function MapPage() {
   React.useEffect(() => {
     try { localStorage.setItem("onpark_status", status); } catch {}
     if (userMarkerRef.current && window.google && window.google.maps) {
-      const icon = userMarkerRef.current.getIcon() || {};
-      userMarkerRef.current.setIcon({ ...icon, fillColor: activeColor });
+      const gmaps = window.google.maps;
+      const def = STATUS.find((s) => s.key === status) || STATUS[0];
+      const borderColor = GENDER_COLORS[getProfileGender()] || GENDER_COLORS.anon;
+      userMarkerRef.current.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor }));
     }
     if (userAccuracyRef.current) {
       userAccuracyRef.current.setOptions({ strokeColor: activeColor, fillColor: activeColor });
@@ -440,14 +499,7 @@ function MapPage() {
             position: pos,
             map,
             title: def ? statusLabel(def.key) : "Spot",
-            icon: {
-              path: gmaps.SymbolPath.CIRCLE,
-              scale: 8,
-              fillColor: color,
-              fillOpacity: 1,
-              strokeColor: "white",
-              strokeWeight: 2,
-            },
+            icon: makeMarkerIcon(gmaps, { emoji: def ? def.icon : "•", borderColor: GENDER_COLORS.anon }),
           });
           mySpotInfoRef.current = new gmaps.InfoWindow({
             content: `<div><strong>${def ? def.icon + " " + statusLabel(def.key) : "Spot"}</strong></div>`,
@@ -458,8 +510,7 @@ function MapPage() {
         } else {
           mySpotMarkerRef.current.setPosition(pos);
           mySpotMarkerRef.current.setTitle(def ? statusLabel(def.key) : "Spot");
-          const icon = mySpotMarkerRef.current.getIcon() || {};
-          mySpotMarkerRef.current.setIcon({ ...icon, fillColor: color });
+          mySpotMarkerRef.current.setIcon(makeMarkerIcon(gmaps, { emoji: def ? def.icon : "•", borderColor: GENDER_COLORS.anon }));
           if (mySpotInfoRef.current) {
             mySpotInfoRef.current.setContent(`<div><strong>${def ? def.icon + " " + statusLabel(def.key) : "Spot"}</strong></div>`);
           }
@@ -484,7 +535,7 @@ function MapPage() {
   }, [pickingStatus, STATUS]);
 
   // Save/cancel invite message after picking a spot
-  const handleInviteSave = React.useCallback(() => {
+  const handleInviteSave = React.useCallback(async () => {
     const gmaps = window.google && window.google.maps;
     const map = mapInstanceRef.current;
     if (!gmaps || !map) return;
@@ -514,7 +565,7 @@ function MapPage() {
     const safeMsg = inviteText.trim();
     const content = `
       <div style="min-width:220px; display:flex; align-items:flex-start; gap:10px">
-        <img id="avatar-me" src="${mePhoto || fallback}" alt="You" title="${L.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
+        <img id="avatar-me" src="${mePhoto || fallback}" alt="You" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
         <div style="line-height:1.3; min-width:0">
           <div><strong>${def ? def.icon + " " + statusLabel(def.key) : "Spot"}</strong></div>
           ${safeMsg ? `<div style=\"margin-top:4px; color:#5f6368; word-break:break-word;\">${safeMsg}</div>` : ""}
@@ -533,12 +584,23 @@ function MapPage() {
     mySpotInfoRef.current.open({ anchor: mySpotMarkerRef.current, map });
 
     // Persist
-    try {
-      localStorage.setItem(
-        "onpark_my_spot",
-        JSON.stringify({ statusKey: pending.statusKey, lat: pos.lat, lng: pos.lng, message: safeMsg })
-      );
-    } catch {}
+    if (USE_API) {
+      try {
+        const tid = toast.add({ message: "Publishing spot…", duration: 0 });
+        await api.createSpot({ status: pending.statusKey, position: pos, message: safeMsg });
+        toast.remove(tid);
+        toast.add({ message: "Spot published", type: "success" });
+      } catch {
+        toast.add({ message: "Failed to publish spot", type: "error" });
+      }
+    } else {
+      try {
+        localStorage.setItem(
+          "onpark_my_spot",
+          JSON.stringify({ statusKey: pending.statusKey, lat: pos.lat, lng: pos.lng, message: safeMsg })
+        );
+      } catch {}
+    }
 
     setShowInviteModal(false);
     pendingSpotRef.current = null;
@@ -641,7 +703,7 @@ function MapPage() {
           }}
         >
           <span style={{ fontSize: 13 }}>
-            {L.promptPick(statusLabel(pickingStatus))}
+            {L.map.promptPick(statusLabel(pickingStatus))}
           </span>
           <button
             onClick={() => setPickingStatus(null)}
@@ -653,66 +715,33 @@ function MapPage() {
               cursor: "pointer",
             }}
           >
-            {L.cancel}
+            {L.map.cancel}
           </button>
         </div>
       )}
 
-      {/* Invite message modal */}
-      {showInviteModal && (
-        <div
-          style={{
-            position: "absolute",
-            left: "50%",
-            top: "50%",
-            transform: "translate(-50%, -50%)",
-            width: "min(92%, 360px)",
-            background: "white",
-            border: "1px solid rgba(0,0,0,0.12)",
-            borderRadius: 12,
-            boxShadow: "0 8px 24px rgba(0,0,0,0.2)",
-            padding: 12,
-            zIndex: 3,
-          }}
-        >
-          <div style={{ marginBottom: 8, fontWeight: 600 }}>{L.inviteTitle}</div>
-          <div style={{ fontSize: 12, color: "#5f6368", marginBottom: 8 }}>
-            {L.inviteHelp}
-          </div>
-          <textarea
-            value={inviteText}
-            onChange={(e) => setInviteText(e.target.value)}
-            rows={3}
-            placeholder="E.g., Free for coffee near here for the next 30 min"
-            style={{ width: "100%", borderRadius: 8, border: "1px solid #dadce0", padding: 8, resize: "vertical" }}
-          />
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
-            <button onClick={handleInviteCancel} style={{
-              padding: "8px 10px", borderRadius: 8, border: "1px solid rgba(0,0,0,0.1)", background: "white", cursor: "pointer"
-            }}>{L.cancel}</button>
-            <button onClick={handleInviteSave} style={{
-              padding: "8px 10px", borderRadius: 8, border: "1px solid #1a73e8", background: "#1a73e8", color: "white", cursor: "pointer"
-            }}>{L.save}</button>
-          </div>
-        </div>
-      )}
-      <button
-        onClick={handleLocateMe}
-        disabled={locating}
-        style={{
-          position: "absolute",
-          right: 12,
-          bottom: 12,
-          padding: "10px 14px",
-          borderRadius: 12,
-          border: "1px solid rgba(0,0,0,0.1)",
-          background: "white",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-          cursor: "pointer",
-        }}
+      <Modal open={showInviteModal} title={L.map.inviteTitle} onClose={handleInviteCancel}
+        footer={[
+          <Button key="cancel" variant="outline" size="sm" onClick={handleInviteCancel}>{L.map.cancel}</Button>,
+          <Button key="save" variant="primary" size="sm" onClick={handleInviteSave}>{L.map.save}</Button>,
+        ]}
       >
-        {locating ? L.locating : L.locateMe}
-      </button>
+        <div style={{ fontSize: 12, color: "#5f6368", marginBottom: 8 }}>
+          {L.map.inviteHelp}
+        </div>
+        <textarea
+          value={inviteText}
+          onChange={(e) => setInviteText(e.target.value)}
+          rows={3}
+          placeholder="E.g., Free for coffee near here for the next 30 min"
+          style={{ width: "100%", borderRadius: 8, border: "1px solid #dadce0", padding: 8, resize: "vertical" }}
+        />
+      </Modal>
+      <div style={{ position: "absolute", right: 12, bottom: 12 }}>
+        <Button onClick={handleLocateMe} disabled={locating} variant="outline">
+          {locating ? L.map.locating : L.map.locateMe}
+        </Button>
+      </div>
     </div>
   );
 }

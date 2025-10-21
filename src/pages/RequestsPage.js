@@ -1,4 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getStrings, getLang } from "../i18n";
+import { useToast } from "../components/ToastProvider";
+import Avatar from "../components/Avatar";
+import Button from "../components/Button";
+import Badge from "../components/Badge";
+import api from "../api/client";
+
+const USE_API = process.env.REACT_APP_USE_API === "1";
 
 const STORAGE_KEY = "onpark_messages";
 
@@ -63,6 +71,18 @@ function RequestsPage() {
   const [state, setState] = useState(() => load());
   const [input, setInput] = useState("");
   const scrollRef = useRef(null);
+  const toast = useToast();
+  const [lang, setLang] = useState(() => getLang());
+  const L = getStrings(lang);
+  useEffect(() => {
+    const onChange = () => setLang(getLang());
+    window.addEventListener("storage", onChange);
+    window.addEventListener("i18n:change", onChange);
+    return () => {
+      window.removeEventListener("storage", onChange);
+      window.removeEventListener("i18n:change", onChange);
+    };
+  }, []);
   const photoFor = (id) => {
     if (id === "anna") return "https://i.pravatar.cc/64?img=32";
     if (id === "john") return "https://i.pravatar.cc/64?img=15";
@@ -74,7 +94,7 @@ function RequestsPage() {
   };
 
   useEffect(() => {
-    save(state);
+    if (!USE_API) save(state);
   }, [state]);
 
   const conversations = state.conversations;
@@ -93,10 +113,19 @@ function RequestsPage() {
     }));
   };
 
-  const send = () => {
+  const send = async () => {
     const text = input.trim();
     if (!text || !selected) return;
     const msg = { id: String(Math.random()).slice(2), from: "me", text, ts: Date.now() };
+    if (USE_API) {
+      try {
+        const tid = toast.add({ message: "Sending…", duration: 0 });
+        await api.sendMessage(selected.id, text);
+        toast.remove(tid);
+      } catch {
+        toast.add({ message: "Failed to send", type: "error" });
+      }
+    }
     setState((s) => ({
       ...s,
       conversations: s.conversations.map((c) =>
@@ -122,7 +151,7 @@ function RequestsPage() {
         messages.push({
           id: String(Math.random()).slice(2),
           from: "system",
-          text: "Request accepted",
+          text: L.messages.accepted,
           ts: Date.now(),
         });
         return { ...c, isNew: false, unread: 0, messages };
@@ -141,13 +170,31 @@ function RequestsPage() {
         messages.push({
           id: String(Math.random()).slice(2),
           from: "system",
-          text: "Request declined",
+          text: L.messages.declined,
           ts: Date.now(),
         });
         return { ...c, isNew: false, unread: 0, messages };
       }),
     }));
   };
+
+  // Initial load from API when enabled
+  useEffect(() => {
+    if (!USE_API) return;
+    let alive = true;
+    (async () => {
+      try {
+        const tid = toast.add({ message: "Loading conversations…", duration: 0 });
+        const convs = await api.listConversations();
+        if (!alive || !convs) return;
+        setState((s) => ({ ...s, conversations: convs, selectedId: convs[0]?.id || s.selectedId }));
+        toast.remove(tid);
+      } catch {
+        toast.add({ message: "Failed to load conversations", type: "error" });
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
 
   return (
     <div className="messages-page">
@@ -163,21 +210,15 @@ function RequestsPage() {
               onClick={() => openConversation(c.id)}
             >
               <div className="conv-row" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <img
-                  src={photoFor(c.id)}
-                  alt={c.name}
-                  title="View profile"
-                  onClick={(e) => { e.stopPropagation(); goProfile(c.id); }}
-                  style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", border: "1px solid #e5e7eb", cursor: "pointer" }}
-                />
+                <Avatar src={photoFor(c.id)} alt={c.name} title={L.messages.viewProfile} onClick={(e) => { e.stopPropagation(); goProfile(c.id); }} />
                 <div className="conv-name" style={{ flex: 1 }}>{c.name}</div>
                 <div className="conv-time">{last ? timeShort(last.ts) : ""}</div>
               </div>
               <div className="conv-preview">
-                {last ? last.text : "No messages yet"}
+                {last ? last.text : L.messages.noMessages}
               </div>
-              {c.unread > 0 && <span className="badge count">{c.unread}</span>}
-              {c.isNew && <span className="badge new">NEW</span>}
+              {c.unread > 0 && <Badge variant="count">{c.unread}</Badge>}
+              {c.isNew && <Badge variant="new">{L.messages.new}</Badge>}
             </button>
           );
         })}
@@ -187,25 +228,13 @@ function RequestsPage() {
       {/* Chat view */}
       {selected && (
         <div className="chat">
-          <div className="chat-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <img
-                src={photoFor(selected.id)}
-                alt={selected.name}
-                title="View profile"
-                onClick={() => goProfile(selected.id)}
-                style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", border: "1px solid #e5e7eb", cursor: "pointer" }}
-              />
-              <span>{selected.name}</span>
+            <div className="chat-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Avatar src={photoFor(selected.id)} alt={selected.name} title={L.messages.viewProfile} onClick={() => goProfile(selected.id)} />
+                <span>{selected.name}</span>
+              </div>
+            <Button onClick={() => goProfile(selected.id)} title={L.messages.viewProfile} size="sm">{L.messages.viewProfile}</Button>
             </div>
-            <button
-              onClick={() => goProfile(selected.id)}
-              title="View profile"
-              style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #ddd", background: "#fff", cursor: "pointer", fontSize: 12 }}
-            >
-              View Profile
-            </button>
-          </div>
           <div className="messages" id="scrollable" ref={scrollRef}>
             {selected.messages.map((m) => (
               <div
@@ -216,8 +245,8 @@ function RequestsPage() {
                 {m.text}
                 {m.isRequest && (
                   <div className="actions">
-                    <button className="accept" onClick={() => acceptRequest(m.id)}>Accept</button>
-                    <button className="decline" onClick={() => declineRequest(m.id)}>Decline</button>
+                    <Button variant="primary" size="sm" onClick={() => acceptRequest(m.id)}>{L.messages.accept}</Button>
+                    <Button variant="outline" size="sm" onClick={() => declineRequest(m.id)}>{L.messages.decline}</Button>
                   </div>
                 )}
               </div>
@@ -227,12 +256,12 @@ function RequestsPage() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Message"
+              placeholder={L.messages.messagePlaceholder}
               onKeyDown={(e) => {
                 if (e.key === "Enter") send();
               }}
             />
-            <button onClick={send}>Send</button>
+            <Button variant="primary" onClick={send}>{L.messages.send}</Button>
           </div>
         </div>
       )}
