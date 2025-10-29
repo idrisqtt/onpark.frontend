@@ -12,6 +12,8 @@ import { ToastProvider } from "./components/ToastProvider";
 import { StoreProvider } from "./state/Store";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
+const ENV_USE_API = process.env.REACT_APP_USE_API || "(unset)";
+const ENV_API_BASE = process.env.REACT_APP_API_BASE || "(unset)";
 
 function App() {
   useEffect(() => {
@@ -23,7 +25,7 @@ function App() {
       <ToastProvider>
         <Router>
           <div className="app">
-          <header className="header">Hello 👋</header>
+          <header className="header">Hello 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header>
           <main className="content">
             <Routes>
               <Route path="/" element={<MapPage />} />
