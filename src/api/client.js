@@ -2,8 +2,12 @@
 import { profileFromWire, profileToWire, spotFromWire, spotToWire, conversationFromWire } from "./adapters";
 import { mockCreateSpot, mockGetProfile, mockListConversations, mockListNearbySpots, mockSendMessage, mockUpdateProfile } from "./mock";
 
-const BASE = process.env.REACT_APP_API_BASE || "";
-const USE_MOCK = !BASE || process.env.REACT_APP_API_MOCK === "1";
+const DEFAULT_BASE = "https://onpark-api.azurewebsites.net";
+const envBase = process.env.REACT_APP_API_BASE;
+const resolvedBase =
+  envBase === undefined ? (process.env.NODE_ENV === "production" ? DEFAULT_BASE : "") : envBase;
+const BASE = resolvedBase ? resolvedBase.replace(/\/$/, "") : "";
+const USE_MOCK = process.env.REACT_APP_API_MOCK === "1" || !BASE;
 
 async function apiFetch(path, { method = "GET", body, headers } = {}) {
   if (!BASE) throw new Error("API base URL is not configured");
@@ -73,4 +77,3 @@ class ApiClient {
 
 export const api = new ApiClient();
 export default api;
-

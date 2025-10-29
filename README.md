@@ -20,13 +20,15 @@ The dev server listens on <http://localhost:3000>. Edits in `src/` hot reload au
 
 ## Environment
 
-Create a `.env` file at the repo root:
+Create a `.env` file at the repo root for local development:
 
 ```bash
 REACT_APP_GOOGLE_MAPS_API_KEY=your_key
-REACT_APP_API_BASE=http://localhost:5088   # optional if you stand up the API separately
-REACT_APP_API_MOCK=1                       # set to 0 to force live API calls
+REACT_APP_API_BASE=http://localhost:5088   # override the hosted API (leave unset to use https://onpark-api.azurewebsites.net)
+REACT_APP_API_MOCK=1                       # set to 0 to call the configured API base
 ```
+
+For production builds, copy `.env.production` (provided) or set the same variables in your deployment pipeline so the app points at the hosted API.
 
 ## Feature Overview
 
@@ -40,4 +42,4 @@ Security note: invite messages render inside a Google Maps InfoWindow as HTML. S
 
 ## Backend
 
-The previous `.NET` backend has been removed from this repository. If you still run it separately, point `REACT_APP_API_BASE` at that service; otherwise leave mock mode enabled and the app will work entirely client-side.
+The previous `.NET` backend has been removed from this repository. If you still run it separately, point `REACT_APP_API_BASE` at that service; otherwise leave it unset to call the hosted API at <https://onpark-api.azurewebsites.net/> or enable mock mode and the app will work entirely client-side.
