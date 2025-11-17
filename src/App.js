@@ -1,5 +1,5 @@
 // src/App.tsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { BrowserRouter as Router, Routes, Route, NavLink } from "react-router-dom";
 import WebApp from "@twa-dev/sdk"; // Telegram Mini App SDK
 import "./App.css";
@@ -10,6 +10,7 @@ import ProfilePage from "./pages/ProfilePage";
 import api from "./api/client";
 import { ToastProvider } from "./components/ToastProvider";
 import { StoreProvider } from "./state/Store";
+import { useStore } from "./state/Store";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
 const ENV_USE_API = process.env.REACT_APP_USE_API || "(unset)";
@@ -24,27 +25,7 @@ function App() {
     <StoreProvider>
       <ToastProvider>
         <Router>
-          <div className="app">
-          <header className="header">Hello X 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header>
-          <main className="content">
-            <Routes>
-              <Route path="/" element={<MapPage />} />
-              <Route path="/messages" element={<RequestsPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
-            </Routes>
-          </main>
-
-          <nav className="bottom-menu">
-            <div className="grabber-container">
-              <div className="grabber" />
-            </div>
-            <div className="tabs">
-              <NavLink to="/" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
-              <MessagesTabLink />
-              <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
-            </div>
-          </nav>
-          </div>
+          <AppChrome />
         </Router>
       </ToastProvider>
     </StoreProvider>
@@ -52,6 +33,53 @@ function App() {
 }
 
 export default App;
+
+function AppChrome() {
+  const { state, actions } = useStore();
+
+  useEffect(() => {
+    if (!USE_API) return;
+    const initData = WebApp.initData || "";
+    if (!initData) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.authorizeTelegram(initData);
+        if (cancelled || !res) return;
+        const token = res.token || api.getAuthToken();
+        if (token) api.setAuthToken(token);
+        actions.setAuth({ userId: res.userId || res.id || state.auth.userId, isAuthenticated: Boolean(token), token: token || null });
+      } catch (err) {
+        console.error("Telegram auth failed", err);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [actions, state.auth.userId]);
+
+  return (
+    <div className="app">
+      <header className="header">Hello X 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header>
+      <main className="content">
+        <Routes>
+          <Route path="/" element={<MapPage />} />
+          <Route path="/messages" element={<RequestsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+        </Routes>
+      </main>
+
+      <nav className="bottom-menu">
+        <div className="grabber-container">
+          <div className="grabber" />
+        </div>
+        <div className="tabs">
+          <NavLink to="/" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
+          <MessagesTabLink />
+          <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
+        </div>
+      </nav>
+    </div>
+  );
+}
 
 // Small helper to show unread count from localStorage on the Messages tab
 function MessagesTabLink() {

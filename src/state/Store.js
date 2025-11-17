@@ -1,10 +1,14 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer } from "react";
 import { getLang as i18nGetLang, setLang as i18nSetLang } from "../i18n";
 
+const initialToken = (() => {
+  try { return localStorage.getItem("onpark_auth_token"); } catch { return null; }
+})();
+
 const initialState = {
   lang: i18nGetLang(),
   profile: null, // { id, name, age, photo, gender, interests }
-  auth: { userId: "me", isAuthenticated: true },
+  auth: { userId: "me", isAuthenticated: Boolean(initialToken), token: initialToken },
 };
 
 function reducer(state, action) {
@@ -52,4 +56,3 @@ export function StoreProvider({ children }) {
 export function useStore() {
   return useContext(StoreContext);
 }
-

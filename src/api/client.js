@@ -9,6 +9,17 @@ const resolvedBase =
   envBase === undefined ? (process.env.NODE_ENV === "production" ? DEFAULT_BASE : "") : envBase;
 const BASE = resolvedBase ? resolvedBase.replace(/\/$/, "") : "";
 const USE_MOCK = process.env.REACT_APP_API_MOCK === "1" || !BASE;
+const AUTH_STORAGE_KEY = "onpark_auth_token";
+
+let authToken = "";
+try {
+  authToken = localStorage.getItem(AUTH_STORAGE_KEY) || "";
+} catch {}
+
+function setAuthToken(token) {
+  authToken = token || "";
+  try { localStorage.setItem(AUTH_STORAGE_KEY, authToken); } catch {}
+}
 
 async function apiFetch(path, { method = "GET", body, headers } = {}) {
   if (!BASE) throw new Error("API base URL is not configured");
@@ -20,6 +31,7 @@ async function apiFetch(path, { method = "GET", body, headers } = {}) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         ...(headers || {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -34,6 +46,17 @@ async function apiFetch(path, { method = "GET", body, headers } = {}) {
 }
 
 class ApiClient {
+  async authorizeTelegram(initData) {
+    if (USE_MOCK) {
+      const mock = { token: "mock-token", userId: "me" };
+      setAuthToken(mock.token);
+      return mock;
+    }
+    const data = await apiFetch("/auth/telegram", { method: "POST", body: { initData } });
+    if (data?.token) setAuthToken(data.token);
+    return data;
+  }
+
   /** @returns {Promise<import('./dtos').UserProfile>} */
   async getProfile() {
     if (USE_MOCK) return mockGetProfile();
@@ -77,4 +100,6 @@ class ApiClient {
 }
 
 export const api = new ApiClient();
+api.setAuthToken = setAuthToken;
+api.getAuthToken = () => authToken;
 export default api;
