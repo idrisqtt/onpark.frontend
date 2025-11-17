@@ -25,7 +25,7 @@ function App() {
       <ToastProvider>
         <Router>
           <div className="app">
-          <header className="header">Hello 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header>
+          <header className="header">Hello X 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header>
           <main className="content">
             <Routes>
               <Route path="/" element={<MapPage />} />

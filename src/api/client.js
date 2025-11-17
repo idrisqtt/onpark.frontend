@@ -2,7 +2,8 @@
 import { profileFromWire, profileToWire, spotFromWire, spotToWire, conversationFromWire } from "./adapters";
 import { mockCreateSpot, mockGetProfile, mockListConversations, mockListNearbySpots, mockSendMessage, mockUpdateProfile } from "./mock";
 
-const DEFAULT_BASE = "https://onpark-api.azurewebsites.net";
+//const DEFAULT_BASE = "https://onpark-api.azurewebsites.net";
+const DEFAULT_BASE = "https://localhost:7088";
 const envBase = process.env.REACT_APP_API_BASE;
 const resolvedBase =
   envBase === undefined ? (process.env.NODE_ENV === "production" ? DEFAULT_BASE : "") : envBase;

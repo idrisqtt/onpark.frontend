@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import WebApp from "@twa-dev/sdk";
 import { getLang, getStrings, setLang as i18nSetLang } from "../i18n";
 import Avatar from "../components/Avatar";
 import Button from "../components/Button";
@@ -19,10 +20,12 @@ function ProfilePage() {
   const [errors, setErrors] = useState({});
   const [savedMsg, setSavedMsg] = useState("");
   const [isEditing, setIsEditing] = useState(false);
+  const [telegramUser, setTelegramUser] = useState(null);
   const [lang, setLang] = useState(() => getLang());
   const [L, setL] = useState(() => getStrings(lang));
   const toast = useToast();
   const store = useStore();
+  const prefilledFromTelegram = useRef(false);
   useEffect(() => {
     const onChange = () => {
       const current = getLang();
@@ -72,6 +75,27 @@ function ProfilePage() {
       } catch {}
     })();
     return () => { alive = false; };
+  }, []);
+
+  // Prefill from Telegram Mini App user (if available)
+  useEffect(() => {
+    if (prefilledFromTelegram.current) return;
+    try {
+      const u = WebApp?.initDataUnsafe?.user;
+      if (!u) return;
+      const mapped = {
+        id: String(u.id ?? ""),
+        firstName: u.first_name || "",
+        lastName: u.last_name || "",
+        username: u.username || "",
+        photoUrl: u.photo_url || "",
+        languageCode: u.language_code || "",
+      };
+      setTelegramUser(mapped);
+      setName((prev) => prev || [mapped.firstName, mapped.lastName].filter(Boolean).join(" ") || mapped.username || "");
+      setPhoto((prev) => prev || mapped.photoUrl);
+      prefilledFromTelegram.current = true;
+    } catch {}
   }, []);
 
   // Validation helpers
@@ -155,6 +179,26 @@ function ProfilePage() {
           style={{ padding: "6px 10px", borderRadius: 8, border: lang === "kk" ? "2px solid #202124" : "1px solid #ddd", background: lang === "kk" ? "#f1f3f4" : "#fff", fontSize: 12, cursor: "pointer" }}
         >ҚАЗ</button>
       </div>
+      {telegramUser && (
+        <div style={{ marginTop: 56, marginBottom: 12, padding: 12, borderRadius: 12, border: "1px solid #e5e7eb", background: "#f9fafb" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <Avatar src={telegramUser.photoUrl || photo || undefined} alt={L.profile.avatarAlt} size={60} shape="rounded" />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>{telegramUser.firstName || telegramUser.username || L.profile.telegramAccount}</div>
+              <div style={{ color: "#666", fontSize: 12, overflow: "hidden", textOverflow: "ellipsis" }}>
+                {telegramUser.username ? `@${telegramUser.username}` : `${L.profile.telegramId}: ${telegramUser.id}`}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, marginTop: 10, fontSize: 12 }}>
+            <div><strong>{L.profile.telegramId}:</strong> <span style={{ color: "#374151" }}>{telegramUser.id || "—"}</span></div>
+            <div><strong>{L.profile.firstName}:</strong> <span style={{ color: "#374151" }}>{telegramUser.firstName || "—"}</span></div>
+            <div><strong>{L.profile.lastName}:</strong> <span style={{ color: "#374151" }}>{telegramUser.lastName || "—"}</span></div>
+            <div><strong>{L.profile.username}:</strong> <span style={{ color: "#374151" }}>{telegramUser.username ? `@${telegramUser.username}` : "—"}</span></div>
+            <div><strong>{L.profile.languageCode}:</strong> <span style={{ color: "#374151" }}>{telegramUser.languageCode || "—"}</span></div>
+          </div>
+        </div>
+      )}
       {/* Avatar centered */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
         <Avatar src={photo || undefined} alt={L.profile.avatarAlt} size={120} shape="rounded" />
