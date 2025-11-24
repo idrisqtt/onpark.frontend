@@ -54,14 +54,30 @@
 
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../state/authProvider";
+import { getProfile } from "../api/profileApi";
 
 function ProfilePage() {
-  const { user, saveProfile } = useAuth();
+  const { user, setUser, saveProfile } = useAuth();
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [bio, setBio] = useState(user?.bio || "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+
+  // Fetch profile when page mounts so navigating to Profile triggers backend call
+  useEffect(() => {
+    let cancelled = false;
+    const fetchProfile = async () => {
+      try {
+        const res = await getProfile();
+        if (!cancelled) setUser(res.data);
+      } catch (err) {
+        if (!cancelled) console.error("Failed to load profile", err);
+      }
+    };
+    fetchProfile();
+    return () => { cancelled = true; };
+  }, [setUser]);
 
   // Sync local state when user changes
   useEffect(() => {
