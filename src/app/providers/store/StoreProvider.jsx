@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer } from "react";
-import { getLang as i18nGetLang, setLang as i18nSetLang } from "../i18n";
+import { getLang as i18nGetLang, setLang as i18nSetLang } from "../../../lib/i18n";
 
 const initialToken = (() => {
   try { return localStorage.getItem("onpark_auth_token"); } catch { return null; }
@@ -54,5 +54,9 @@ export function StoreProvider({ children }) {
 }
 
 export function useStore() {
-  return useContext(StoreContext);
+  const ctx = useContext(StoreContext);
+   if (!ctx) {
+    throw new Error("useStore must be used within StoreProvider");
+  }
+  return ctx;
 }

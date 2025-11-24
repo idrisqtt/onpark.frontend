@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getStrings, getLang } from "../i18n";
-import { useToast } from "../components/ToastProvider";
-import Avatar from "../components/Avatar";
-import Button from "../components/Button";
-import Badge from "../components/Badge";
-import api from "../api/client";
+import { getStrings, getLang } from "../lib/i18n";
+import { useToast } from "../app/providers/toast/ToastProvider";
+import Avatar from "../components/ui/Avatar";
+import Button from "../components/ui/Button";
+import Badge from "../components/ui/Badge";
+import api from "../services/api/client";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
 

@@ -1,16 +1,16 @@
 // src/App.tsx
 import React, { useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route, NavLink } from "react-router-dom";
-import WebApp from "@twa-dev/sdk"; // Telegram Mini App SDK
+import { BrowserRouter as Router, Routes, Route, NavLink, Navigate } from "react-router-dom";
 import "./App.css";
 
 import MapPage from "./pages/MapPage";
 import RequestsPage from "./pages/RequestsPage";
-import ProfilePage from "./pages/ProfilePage";
-import api from "./api/client";
-import { ToastProvider } from "./components/ToastProvider";
-import { StoreProvider } from "./state/Store";
-import { useStore } from "./state/Store";
+import ProfilePage from "./pages/ProfilePage.jsx";
+import api from "./services/api/client";
+import { ready as telegramReady, getInitData } from "./services/telegram/init";
+import { ToastProvider } from "./app/providers/toast/ToastProvider";
+import { AuthProvider } from "./state/authProvider";
+import { useStore } from "./app/providers/store/StoreProvider";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
 const ENV_USE_API = process.env.REACT_APP_USE_API || "(unset)";
@@ -18,50 +18,51 @@ const ENV_API_BASE = process.env.REACT_APP_API_BASE || "(unset)";
 
 function App() {
   useEffect(() => {
-    WebApp.ready();
+    telegramReady();
   }, []);
 
   return (
-    <StoreProvider>
+    <AuthProvider>
       <ToastProvider>
         <Router>
           <AppChrome />
         </Router>
       </ToastProvider>
-    </StoreProvider>
+    </AuthProvider>
   );
 }
 
 export default App;
 
 function AppChrome() {
-  const { state, actions } = useStore();
+  // const { state, actions } = useStore();
 
-  useEffect(() => {
-    if (!USE_API) return;
-    const initData = WebApp.initData || "";
-    if (!initData) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await api.authorizeTelegram(initData);
-        if (cancelled || !res) return;
-        const token = res.token || api.getAuthToken();
-        if (token) api.setAuthToken(token);
-        actions.setAuth({ userId: res.userId || res.id || state.auth.userId, isAuthenticated: Boolean(token), token: token || null });
-      } catch (err) {
-        console.error("Telegram auth failed", err);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [actions, state.auth.userId]);
+  // useEffect(() => {
+  //   if (!USE_API) return;
+  //   const initData = getInitData() || "";
+  //   if (!initData) return;
+  //   let cancelled = false;
+  //   (async () => {
+  //     try {
+  //       const res = await api.authorizeTelegram(initData);
+  //       if (cancelled || !res) return;
+  //       const token = res.token || api.getAuthToken();
+  //       if (token) api.setAuthToken(token);
+  //       actions.setAuth({ userId: res.userId || res.id || state.auth.userId, isAuthenticated: Boolean(token), token: token || null });
+  //     } catch (err) {
+  //       console.error("Telegram auth failed", err);
+  //     }
+  //   })();
+  //   return () => { cancelled = true; };
+  // }, [actions, state.auth.userId]);
 
   return (
     <div className="app">
       <header className="header">Hello X 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header>
       <main className="content">
         <Routes>
-          <Route path="/" element={<MapPage />} />
+          <Route path="/" element={<Navigate to="/profile" replace />} />
+          <Route path="/map" element={<MapPage />} />
           <Route path="/messages" element={<RequestsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Routes>
@@ -72,7 +73,7 @@ function AppChrome() {
           <div className="grabber" />
         </div>
         <div className="tabs">
-          <NavLink to="/" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
+          <NavLink to="/map" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
           <MessagesTabLink />
           <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
         </div>

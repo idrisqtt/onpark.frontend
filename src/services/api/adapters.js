@@ -6,6 +6,8 @@ export function profileFromWire(w) {
   return {
     id: String(w.id ?? ""),
     name: String(w.name ?? ""),
+    firstName: String(w.firstName ?? ""),
+    lastName: String(w.lastName ?? ""),
     age: String(w.age ?? ""),
     photo: w.photo || "",
     gender: (w.gender === "male" || w.gender === "female" ? w.gender : "anon"),
@@ -18,6 +20,8 @@ export function profileToWire(p) {
   return {
     id: p.id,
     name: p.name,
+    firstName: p.firstName,
+    lastName: p.lastName,
     age: p.age,
     photo: p.photo || undefined,
     gender: p.gender,

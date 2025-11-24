@@ -1,12 +1,12 @@
 // src/pages/MapPage.js
 import React from "react";
-import { getLang, getStrings } from "../i18n";
-import { loadGoogleMaps } from "../lib/maps";
-import Button from "../components/Button";
-import Modal from "../components/Modal";
-import Avatar from "../components/Avatar";
-import api from "../api/client";
-import { useToast } from "../components/ToastProvider";
+import { getLang, getStrings } from "../lib/i18n";
+import { loadGoogleMaps } from "../services/map/loader";
+import Button from "../components/ui/Button";
+import Modal from "../components/ui/Modal";
+import Avatar from "../components/ui/Avatar";
+import api from "../services/api/client";
+import { useToast } from "../app/providers/toast/ToastProvider";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
 

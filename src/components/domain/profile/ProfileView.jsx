@@ -1,184 +1,50 @@
-import { useEffect, useRef, useState } from "react";
-import WebApp from "@twa-dev/sdk";
-import { getLang, getStrings, setLang as i18nSetLang } from "../i18n";
-import Avatar from "../components/Avatar";
-import Button from "../components/Button";
-import Badge from "../components/Badge";
-import api from "../api/client";
-import { useToast } from "../components/ToastProvider";
-import { useStore } from "../state/Store";
+import Avatar from "../../ui/Avatar";
+import Button from "../../ui/Button";
+import Badge from "../../ui/Badge";
 
-const USE_API = process.env.REACT_APP_USE_API === "1";
-
-function ProfilePage() {
-  const [name, setName] = useState("");
-  const [age, setAge] = useState("");
-  const [photo, setPhoto] = useState(""); // Data URL
-  const [gender, setGender] = useState("anon"); // male | female | anon
-  const [interests, setInterests] = useState([]);
-  const [interestInput, setInterestInput] = useState("");
-  const [errors, setErrors] = useState({});
-  const [savedMsg, setSavedMsg] = useState("");
-  const [isEditing, setIsEditing] = useState(false);
-  const [telegramUser, setTelegramUser] = useState(null);
-  const [lang, setLang] = useState(() => getLang());
-  const [L, setL] = useState(() => getStrings(lang));
-  const toast = useToast();
-  const store = useStore();
-  const prefilledFromTelegram = useRef(false);
-  useEffect(() => {
-    const onChange = () => {
-      const current = getLang();
-      setLang(current);
-      setL(getStrings(current));
-    };
-    window.addEventListener("storage", onChange);
-    window.addEventListener("i18n:change", onChange);
-    return () => {
-      window.removeEventListener("storage", onChange);
-      window.removeEventListener("i18n:change", onChange);
-    };
-  }, []);
-
-  // Load profile (API or localStorage)
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      if (USE_API) {
-        try {
-          const tid = toast.add({ message: "Loading profile…" , duration: 1200 });
-          const p = await api.getProfile();
-          if (!alive || !p) return;
-          setName(p.name || "");
-          setAge(p.age || "");
-          setPhoto(p.photo || "");
-          setGender(p.gender || "anon");
-          setInterests(Array.isArray(p.interests) ? p.interests : []);
-          store.actions.setProfile(p);
-          return;
-        } catch {
-          toast.add({ message: "Failed to load profile", type: "error" });
-        }
-      }
-      // Fallback local
-      try {
-        const raw = localStorage.getItem("profile");
-        if (raw) {
-          const p = JSON.parse(raw);
-          setName(p.name || "");
-          setAge(p.age || "");
-          setPhoto(p.photo || "");
-          setGender(p.gender || "anon");
-          setInterests(Array.isArray(p.interests) ? p.interests : []);
-          store.actions.setProfile(p);
-        }
-      } catch {}
-    })();
-    return () => { alive = false; };
-  }, []);
-
-  // Prefill from Telegram Mini App user (if available)
-  useEffect(() => {
-    if (prefilledFromTelegram.current) return;
-    try {
-      const u = WebApp?.initDataUnsafe?.user;
-      if (!u) return;
-      const mapped = {
-        id: String(u.id ?? ""),
-        firstName: u.first_name || "",
-        lastName: u.last_name || "",
-        username: u.username || "",
-        photoUrl: u.photo_url || "",
-        languageCode: u.language_code || "",
-      };
-      setTelegramUser(mapped);
-      setName((prev) => prev || [mapped.firstName, mapped.lastName].filter(Boolean).join(" ") || mapped.username || "");
-      setPhoto((prev) => prev || mapped.photoUrl);
-      prefilledFromTelegram.current = true;
-    } catch {}
-  }, []);
-
-  // Validation helpers
-  const validate = () => {
-    const e = {};
-    if (!name.trim()) e.name = "Name is required";
-    const ageNum = Number(age);
-    if (!age || Number.isNaN(ageNum) || ageNum < 16 || ageNum > 120) {
-      e.age = "Age must be between 16 and 120";
-    }
-    if (!interests || interests.length === 0) {
-      e.interests = "Add at least one interest";
-    }
-    return e;
-  };
-
-  const onPhotoChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPhoto(String(reader.result || ""));
-    reader.readAsDataURL(file);
-  };
-
-  const addInterest = (value) => {
-    const v = value.trim();
-    if (!v) return;
-    if (interests.includes(v)) return;
-    setInterests((prev) => [...prev, v]);
-  };
-
-  const onInterestKeyDown = (e) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      addInterest(interestInput);
-      setInterestInput("");
-    }
-  };
-
-  const removeInterest = (v) => {
-    setInterests((prev) => prev.filter((x) => x !== v));
-  };
-
-  const onSave = async () => {
-    const e = validate();
-    setErrors(e);
-    if (Object.keys(e).length > 0) return;
-    const payload = { name: name.trim(), age: String(age).trim(), photo, interests, gender };
-    if (USE_API) {
-      try {
-        const tid = toast.add({ message: "Saving…", duration: 0 });
-        const updated = await api.updateProfile({ id: "me", ...payload });
-        if (updated) store.actions.setProfile(updated);
-        toast.remove(tid);
-        toast.add({ message: L.profile.saved, type: "success" });
-      } catch {
-        toast.add({ message: "Failed to save", type: "error" });
-      }
-    } else {
-      try { localStorage.setItem("profile", JSON.stringify(payload)); store.actions.setProfile({ id: "me", ...payload }); } catch {}
-    }
-    setSavedMsg(L.profile.saved);
-    setTimeout(() => setSavedMsg(""), 1500);
-    setIsEditing(false);
-  };
-
+export default function ProfileView({
+  L,
+  lang,
+  setLanguage,
+  name,
+  age,
+  photo,
+  gender,
+  interests,
+  interestInput,
+  errors,
+  savedMsg,
+  isEditing,
+  setIsEditing,
+  onChangeName,
+  onChangeAge,
+  onChangeGender,
+  onChangeInterestInput,
+  onInterestKeyDown,
+  addInterest,
+  removeInterest,
+  onPhotoChange,
+  onSave,
+  telegramUser,
+}) {
   return (
     <div className="profile-page" style={{ padding: 16, position: "relative" }}>
       {/* Language switch (EN/RU/KZ) */}
       <div style={{ position: "absolute", left: 16, top: 16, display: "flex", gap: 6 }}>
         <button
-          onClick={() => { setLang(i18nSetLang("en")); setL(getStrings("en")); }}
+          onClick={() => setLanguage("en")}
           style={{ padding: "6px 10px", borderRadius: 8, border: lang === "en" ? "2px solid #202124" : "1px solid #ddd", background: lang === "en" ? "#f1f3f4" : "#fff", fontSize: 12, cursor: "pointer" }}
         >EN</button>
         <button
-          onClick={() => { setLang(i18nSetLang("ru")); setL(getStrings("ru")); }}
+          onClick={() => setLanguage("ru")}
           style={{ padding: "6px 10px", borderRadius: 8, border: lang === "ru" ? "2px solid #202124" : "1px solid #ddd", background: lang === "ru" ? "#f1f3f4" : "#fff", fontSize: 12, cursor: "pointer" }}
         >РУС</button>
         <button
-          onClick={() => { setLang(i18nSetLang("kk")); setL(getStrings("kk")); }}
+          onClick={() => setLanguage("kk")}
           style={{ padding: "6px 10px", borderRadius: 8, border: lang === "kk" ? "2px solid #202124" : "1px solid #ddd", background: lang === "kk" ? "#f1f3f4" : "#fff", fontSize: 12, cursor: "pointer" }}
         >ҚАЗ</button>
       </div>
+
       {telegramUser && (
         <div style={{ marginTop: 56, marginBottom: 12, padding: 12, borderRadius: 12, border: "1px solid #e5e7eb", background: "#f9fafb" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -199,6 +65,7 @@ function ProfilePage() {
           </div>
         </div>
       )}
+
       {/* Avatar centered */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
         <Avatar src={photo || undefined} alt={L.profile.avatarAlt} size={120} shape="rounded" />
@@ -225,7 +92,7 @@ function ProfilePage() {
             <input
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => onChangeName(e.target.value)}
               placeholder={L.profile.placeholderName}
               style={{ width: "100%", padding: 12, borderRadius: 12, border: "1px solid #ddd" }}
             />
@@ -246,7 +113,7 @@ function ProfilePage() {
               type="number"
               min="0"
               value={age}
-              onChange={(e) => setAge(e.target.value)}
+              onChange={(e) => onChangeAge(e.target.value)}
               placeholder={L.profile.placeholderAge}
               style={{ width: "100%", padding: 12, borderRadius: 12, border: "1px solid #ddd" }}
             />
@@ -264,9 +131,9 @@ function ProfilePage() {
           <label style={{ display: "block", fontSize: 12, color: "#666", marginBottom: 6 }}>{L.profile.gender}</label>
           {isEditing ? (
             <div style={{ display: "flex", gap: 8 }}>
-              <Button variant={gender === "male" ? "primary" : "outline"} size="sm" onClick={() => setGender("male")}>{L.profile.male}</Button>
-              <Button variant={gender === "female" ? "primary" : "outline"} size="sm" onClick={() => setGender("female")}>{L.profile.female}</Button>
-              <Button variant={gender === "anon" ? "primary" : "outline"} size="sm" onClick={() => setGender("anon")}>{L.profile.anon}</Button>
+              <Button variant={gender === "male" ? "primary" : "outline"} size="sm" onClick={() => onChangeGender("male")}>{L.profile.male}</Button>
+              <Button variant={gender === "female" ? "primary" : "outline"} size="sm" onClick={() => onChangeGender("female")}>{L.profile.female}</Button>
+              <Button variant={gender === "anon" ? "primary" : "outline"} size="sm" onClick={() => onChangeGender("anon")}>{L.profile.anon}</Button>
             </div>
           ) : (
             <div>
@@ -301,10 +168,11 @@ function ProfilePage() {
           <input
             type="text"
             value={interestInput}
-            onChange={(e) => setInterestInput(e.target.value)}
+            onChange={(e) => onChangeInterestInput(e.target.value)}
             onKeyDown={onInterestKeyDown}
             placeholder={L.profile.placeholderInterest}
             style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #ddd" }}
+            onBlur={() => interestInput && addInterest(interestInput)}
           />
         )}
         {errors.interests && (
@@ -343,5 +211,3 @@ function ProfilePage() {
     </div>
   );
 }
-
-export default ProfilePage;
