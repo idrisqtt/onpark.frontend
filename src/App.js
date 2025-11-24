@@ -106,7 +106,7 @@ function MessagesTabLink() {
       }
     };
     readCount();
-    const id = setInterval(readCount, 2000);
+    const id = setInterval(readCount, 20000);
     const onStorage = (e) => { if (e.key === "onpark_messages") readCount(); };
     window.addEventListener("storage", onStorage);
     return () => { clearInterval(id); window.removeEventListener("storage", onStorage); };
