@@ -58,9 +58,13 @@ import { getProfile } from "../api/profileApi";
 
 function ProfilePage() {
   const { user, setUser, saveProfile } = useAuth();
-  const [firstName, setFirstName] = useState(user?.firstName || "");
-  const [lastName, setLastName] = useState(user?.lastName || "");
-  const [bio, setBio] = useState(user?.bio || "");
+  const [name, setName] = useState(user?.Name || user?.name || "");
+  const [firstName, setFirstName] = useState(user?.FirstName || user?.firstName || "");
+  const [lastName, setLastName] = useState(user?.LastName || user?.lastName || "");
+  const [age, setAge] = useState(user?.Age || user?.age || "");
+  const [gender, setGender] = useState(user?.Gender || user?.gender || "anon");
+  const [interestInput, setInterestInput] = useState("");
+  const [interests, setInterests] = useState(user?.Interests || user?.interests || []);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -81,10 +85,28 @@ function ProfilePage() {
 
   // Sync local state when user changes
   useEffect(() => {
-    setFirstName(user?.firstName || "");
-    setLastName(user?.lastName || "");
-    setBio(user?.bio || "");
+    setName(user?.Name || user?.name || "");
+    setFirstName(user?.FirstName || user?.firstName || "");
+    setLastName(user?.LastName || user?.lastName || "");
+    setAge(user?.Age || user?.age || "");
+    setGender(user?.Gender || user?.gender || "anon");
+    setInterests(user?.Interests || user?.interests || []);
   }, [user]);
+
+  const addInterest = () => {
+    const val = interestInput.trim();
+    if (!val) return;
+    if (interests.includes(val)) {
+      setInterestInput("");
+      return;
+    }
+    setInterests([...interests, val]);
+    setInterestInput("");
+  };
+
+  const removeInterest = (value) => {
+    setInterests(interests.filter((i) => i !== value));
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -92,7 +114,14 @@ function ProfilePage() {
     setMessage("");
 
     try {
-      await saveProfile({ firstName, lastName, bio });
+      await saveProfile({
+        name,
+        firstName,
+        lastName,
+        age,
+        gender,
+        interests,
+      });
       setMessage("Profile saved ✅");
     } catch (err) {
       console.error(err);
@@ -104,17 +133,28 @@ function ProfilePage() {
 
   if (!user) return <div>No profile loaded</div>;
 
+  const username = user?.Username || user?.username;
+
   return (
     <div style={{ padding: 16 }}>
       <h2>Profile</h2>
 
-      {user.username && (
+      {username && (
         <p>
-          <strong>Username:</strong> @{user.username}
+          <strong>Username:</strong> @{username}
         </p>
       )}
 
       <form onSubmit={handleSave} style={{ marginTop: 16 }}>
+        <div>
+          <label>Name</label>
+          <br />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+
         <div>
           <label>First name</label>
           <br />
@@ -134,9 +174,56 @@ function ProfilePage() {
         </div>
 
         <div>
-          <label>Bio</label>
+          <label>Age</label>
           <br />
-          <textarea value={bio} onChange={(e) => setBio(e.target.value)} />
+          <input
+            value={age}
+            onChange={(e) => setAge(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label>Gender</label>
+          <br />
+          <select value={gender} onChange={(e) => setGender(e.target.value)}>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="anon">Anon</option>
+          </select>
+        </div>
+
+        <div>
+          <label>Interests</label>
+          <br />
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input
+              value={interestInput}
+              onChange={(e) => setInterestInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addInterest();
+                }
+              }}
+              placeholder="Add interest"
+            />
+            <button type="button" onClick={addInterest}>Add</button>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+            {interests.map((i) => (
+              <span key={i} style={{ border: "1px solid #ccc", padding: "4px 8px", borderRadius: 12 }}>
+                {i}
+                <button
+                  type="button"
+                  onClick={() => removeInterest(i)}
+                  style={{ marginLeft: 6 }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            {interests.length === 0 && <span style={{ color: "#777" }}>No interests yet</span>}
+          </div>
         </div>
 
         <button type="submit" disabled={saving} style={{ marginTop: 12 }}>
