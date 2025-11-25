@@ -1,5 +1,5 @@
 // src/App.tsx
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { BrowserRouter as Router, Routes, Route, NavLink, Navigate } from "react-router-dom";
 import "./App.css";
 
@@ -35,6 +35,31 @@ function App() {
 export default App;
 
 function AppChrome() {
+  const [hideNav, setHideNav] = useState(false);
+
+  // Hide bottom nav when focusing inputs (helps on mobile keyboards)
+  useEffect(() => {
+    const shouldHide = (el) => {
+      if (!el) return false;
+      const tag = el.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+    };
+
+    const onFocusIn = (e) => {
+      if (shouldHide(e.target)) setHideNav(true);
+    };
+    const onFocusOut = (e) => {
+      if (shouldHide(e.target)) setHideNav(false);
+    };
+
+    window.addEventListener("focusin", onFocusIn);
+    window.addEventListener("focusout", onFocusOut);
+    return () => {
+      window.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
   // const { state, actions } = useStore();
 
   // useEffect(() => {
@@ -68,7 +93,7 @@ function AppChrome() {
         </Routes>
       </main>
 
-      <nav className="bottom-menu">
+      <nav className={`bottom-menu${hideNav ? " hidden" : ""}`}>
         <div className="grabber-container">
           <div className="grabber" />
         </div>
