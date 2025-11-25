@@ -84,7 +84,7 @@ function AppChrome() {
   return (
     <div className="app">
       <header className="header">Hello X 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header>
-      <main className="content">
+      <main className={`content${hideNav ? " nav-hidden" : ""}`}>
         <Routes>
           <Route path="/" element={<Navigate to="/profile" replace />} />
           <Route path="/map" element={<MapPage />} />
