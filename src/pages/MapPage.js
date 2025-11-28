@@ -51,6 +51,57 @@ function MapPage() {
   const profileCacheRef = React.useRef({ gender: "anon", photo: "" });
   const GENDER_COLORS = { male: "#1a73e8", female: "#e91e63", anon: "#f4b400" };
   const toast = useToast();
+  const STORAGE_KEY = "onpark_messages";
+
+  const persistLocalRequest = (targetId, targetName, text) => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const data = raw ? JSON.parse(raw) : { conversations: [], selectedId: null };
+      let conv = data.conversations.find((c) => c.id === String(targetId));
+      const now = Date.now();
+      if (!conv) {
+        conv = {
+          id: String(targetId),
+          name: targetName || "User",
+          isNew: true,
+          unread: 0,
+          messages: [],
+        };
+        data.conversations.push(conv);
+        if (!data.selectedId) data.selectedId = conv.id;
+      }
+      const msg = {
+        id: Math.random().toString(36).slice(2),
+        from: "them",
+        text,
+        ts: now,
+        isRequest: true,
+      };
+      conv.messages = [...(conv.messages || []), msg];
+      conv.unread = (conv.unread || 0) + 1;
+      conv.isNew = true;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (err) {
+      console.warn("Failed to persist local request", err);
+    }
+  };
+
+  const sendRequestToUser = async (target) => {
+    const name = target.name || "User";
+    const text = target.status || target.message || "Hey! Want to connect?";
+    try {
+      const tid = toast.add({ message: `Sending to ${name}…`, duration: 0 });
+      if (USE_API) {
+        await api.sendMessage(String(target.id), text);
+      } else {
+        persistLocalRequest(target.id, name, text);
+      }
+      toast.update(tid, { message: `Request sent to ${name}` });
+    } catch (err) {
+      console.error("Failed to send request", err);
+      toast.add({ message: "Failed to send request", type: "error" });
+    }
+  };
 
   function getProfileGender() {
     try {
@@ -173,10 +224,7 @@ function MapPage() {
           gmaps.event.addListener(info, "domready", () => {
             const btn = document.getElementById(`send-${u.id}`);
             if (btn) {
-              btn.onclick = () => {
-                // Placeholder action – integrate real handler as needed
-                alert(`Request sent to ${u.name}`);
-              };
+              btn.onclick = () => { sendRequestToUser(u); };
             }
             const avatar = document.getElementById(`avatar-user-${u.id}`);
             if (avatar) {
@@ -297,10 +345,19 @@ function MapPage() {
                 // Gender unknown → anon border
                 marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
                 const content = `
-                  <div style=\"min-width:200px; line-height:1.3\">\n                    <div><strong>${def.icon} ${statusLabel(def.key)}</strong></div>\n                    ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                  </div>
+                  <div style=\"min-width:200px; line-height:1.3\">\n                    <div><strong>${def.icon} ${statusLabel(def.key)}</strong></div>\n                    ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                    <button id=\"send-${spot.id}\" style=\"margin-top:8px\">${L.map.sendRequest}</button>\n                  </div>
                 `;
                 const info = new gmaps.InfoWindow({ content });
                 marker.addListener("click", () => info.open({ anchor: marker, map }));
+                gmaps.event.addListener(info, "domready", () => {
+                  const btn = document.getElementById(`send-${spot.id}`);
+                  if (btn) btn.onclick = () => sendRequestToUser({
+                    id: spot.userId,
+                    name: spot.userName || spot.userId || "User",
+                    status: def ? statusLabel(def.key) : "",
+                    message: spot.message || "",
+                  });
+                });
                 markersRef.current.push({ marker, info });
               });
             } catch {
@@ -439,7 +496,7 @@ function MapPage() {
             marker.addListener("click", () => info.open({ anchor: marker, map }));
             gmaps.event.addListener(info, "domready", () => {
               const btn = document.getElementById(`send-${u.id}`);
-              if (btn) btn.onclick = () => alert(`Request sent to ${u.name}`);
+              if (btn) btn.onclick = () => { sendRequestToUser(u); };
               const avatar = document.getElementById(`avatar-user-${u.id}`);
               if (avatar) {
                 avatar.onclick = () => {
