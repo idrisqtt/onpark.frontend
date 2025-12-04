@@ -108,8 +108,7 @@ function RequestsPage() {
     const cached = id ? profileCache[id] : null;
     if (cached?.photoUrl || cached?.photo) return cached.photoUrl || cached.photo;
     if (selectedProfile?.photoUrl || selectedProfile?.photo) return selectedProfile.photoUrl || selectedProfile.photo;
-    if (id === "anna") return "https://i.pravatar.cc/64?img=32";
-    if (id === "john") return "https://i.pravatar.cc/64?img=15";
+    
     return `https://i.pravatar.cc/64?u=${encodeURIComponent(String(id))}`;
   };
   const goProfile = (conv) => {

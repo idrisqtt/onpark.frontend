@@ -99,6 +99,64 @@ function MapPage() {
     } catch { return "anon"; }
   }
 
+  const refreshMySpotFromApi = React.useCallback(async (gmaps, map) => {
+    if (!USE_API || !gmaps || !map) return;
+    try {
+      const list = await api.listNearbySpots();
+      const mine = list.find((s) => s.userId === "me");
+      if (!mine) {
+        if (mySpotMarkerRef.current) mySpotMarkerRef.current.setMap(null);
+        if (mySpotInfoRef.current) mySpotInfoRef.current.close();
+        mySpotMarkerRef.current = null;
+        mySpotInfoRef.current = null;
+        return;
+      }
+      const statusDef = STATUS.find((s) => s.key === mine.status);
+      const icon = {
+        path: gmaps.SymbolPath.CIRCLE,
+        scale: 8,
+        fillColor: statusDef ? statusDef.color : "#1a73e8",
+        fillOpacity: 1,
+        strokeColor: "white",
+        strokeWeight: 2,
+      };
+      if (!mySpotMarkerRef.current) {
+        mySpotMarkerRef.current = new gmaps.Marker({ position: mine.position, map, title: statusDef ? statusLabel(statusDef.key) : "Spot", icon });
+      } else {
+        mySpotMarkerRef.current.setPosition(mine.position);
+        mySpotMarkerRef.current.setIcon(icon);
+        mySpotMarkerRef.current.setTitle(statusDef ? statusLabel(statusDef.key) : "Spot");
+        mySpotMarkerRef.current.setMap(map);
+      }
+      const mePhoto = profileCacheRef.current.photo || "";
+      const fallback = "https://i.pravatar.cc/64?u=self";
+      const msg = mine.message ? String(mine.message) : "";
+      const content = `
+        <div style="min-width:220px; display:flex; align-items:flex-start; gap:10px">
+          <img id="avatar-me" src="${mePhoto || fallback}" alt="You" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
+          <div style="line-height:1.3; min-width:0">
+            <div><strong>${statusDef ? statusDef.icon + " " + statusLabel(statusDef.key) : "Spot"}</strong></div>
+            ${msg ? `<div style=\"margin-top:4px; color:#5f6368; word-break:break-word;\">${msg}</div>` : ""}
+          </div>
+        </div>
+      `;
+      if (!mySpotInfoRef.current) {
+        mySpotInfoRef.current = new gmaps.InfoWindow({ content });
+        mySpotMarkerRef.current.addListener("click", () => {
+          mySpotInfoRef.current.open({ anchor: mySpotMarkerRef.current, map });
+        });
+      } else {
+        mySpotInfoRef.current.setContent(content);
+      }
+      gmaps.event.addListener(mySpotInfoRef.current, "domready", () => {
+        const avatar = document.getElementById("avatar-me");
+        if (avatar) avatar.onclick = () => { window.location.href = "/profile"; };
+      });
+    } catch (err) {
+      console.warn("Failed to refresh my spot", err);
+    }
+  }, [STATUS]);
+
   function makeMarkerIcon(gmaps, { emoji, borderColor, size = 36 }) {
     const svg = `<?xml version="1.0" encoding="UTF-8"?>
       <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">
@@ -187,45 +245,10 @@ function MapPage() {
         // Restore my shared spot from API when enabled
         if (USE_API) {
           (async () => {
-            try {
-              const tid = toast.add({ message: "Loading spots…", duration: 0 });
-              const list = await api.listNearbySpots();
-              const mine = list.find((s) => s.userId === "me");
-              if (!mine) return;
-              const statusDef = STATUS.find((s) => s.key === mine.status);
-              const icon = {
-                path: gmaps.SymbolPath.CIRCLE,
-                scale: 8,
-                fillColor: statusDef ? statusDef.color : "#1a73e8",
-                fillOpacity: 1,
-                strokeColor: "white",
-                strokeWeight: 2,
-              };
-              mySpotMarkerRef.current = new gmaps.Marker({
-                position: mine.position,
-                map,
-                title: `${statusDef ? statusLabel(statusDef.key) : "Spot"}`,
-                icon,
-              });
-              const mePhoto = profileCacheRef.current.photo || "";
-              const fallback = "https://i.pravatar.cc/64?u=self";
-              const msg = mine.message ? String(mine.message) : "";
-              const content = `
-                <div style=\"min-width:220px; display:flex; align-items:flex-start; gap:10px\">\n                  <img id=\"avatar-me\" src=\"${mePhoto || fallback}\" alt=\"You\" title=\"${L.map.viewProfile}\" style=\"width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)\" />\n                  <div style=\"line-height:1.3; min-width:0\">\n                    <div><strong>${statusDef ? statusDef.icon + " " + statusLabel(statusDef.key) : "Spot"}</strong></div>\n                    ${msg ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${msg}</div>` : ""}\n                  </div>\n                </div>
-              `;
-              mySpotInfoRef.current = new gmaps.InfoWindow({ content });
-              mySpotMarkerRef.current.addListener("click", () => {
-                mySpotInfoRef.current.open({ anchor: mySpotMarkerRef.current, map });
-              });
-              gmaps.event.addListener(mySpotInfoRef.current, "domready", () => {
-                const avatar = document.getElementById("avatar-me");
-                if (avatar) avatar.onclick = () => { window.location.href = "/profile"; };
-              });
-              toast.remove(tid);
-            } catch {
-              toast.add({ message: "Failed to load spots", type: "error" });
-            }
-          })();
+            const tid = toast.add({ message: "Loading spots…", duration: 0 });
+            await refreshMySpotFromApi(gmaps, map);
+            toast.remove(tid);
+          })().catch(() => toast.add({ message: "Failed to load spots", type: "error" }));
         }
 
         // Restore my shared spot from localStorage (when API disabled)
@@ -533,6 +556,7 @@ function MapPage() {
       try {
         const tid = toast.add({ message: "Publishing spot…", duration: 0 });
         await api.createSpot({ status: pending.statusKey, position: pos, message: safeMsg });
+        await refreshMySpotFromApi(gmaps, map); // ensure only server spot is shown
         toast.remove(tid);
         toast.add({ message: "Spot published", type: "success" });
       } catch {
