@@ -229,8 +229,9 @@ function MapPage() {
 
   React.useEffect(() => {
     let cancelled = false;
-    loadGoogleMaps()
-      .then((gmaps) => {
+    (async () => {
+      try {
+        const gmaps = await loadGoogleMaps();
         if (cancelled || !mapRef.current) return;
         // Init map
         const center = { lat: 51.505, lng: -0.09 };
@@ -308,40 +309,38 @@ function MapPage() {
 
         // Also display other users' spots from API when enabled
         if (USE_API) {
-          (async () => {
-            try {
-              const list = await api.listNearbySpots();
-              list.filter((s) => s.userId !== "me").forEach((spot) => {
-                const def = STATUS.find((st) => st.key === spot.status) || STATUS[0];
-                const marker = new gmaps.Marker({ position: spot.position, map, title: statusLabel(def.key) });
-                // Gender unknown → anon border
-                marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
-                const content = `
-                  <div style=\"min-width:200px; line-height:1.3\">\n                    <div><strong>${def.icon} ${statusLabel(def.key)}</strong></div>\n                    ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                    <button id=\"send-${spot.id}\" style=\"margin-top:8px\">${L.map.sendRequest}</button>\n                  </div>
-                `;
-                const info = new gmaps.InfoWindow({ content });
-                marker.addListener("click", () => info.open({ anchor: marker, map }));
-                gmaps.event.addListener(info, "domready", () => {
-                  const btn = document.getElementById(`send-${spot.id}`);
-                  if (btn) btn.onclick = () => sendRequestToUser({
-                    id: spot.userId,
-                    name: spot.userName || spot.userId || "User",
-                    status: def ? statusLabel(def.key) : "",
-                    message: spot.message || "",
-                  });
+          try {
+            const list = await api.listNearbySpots();
+            list.filter((s) => s.userId !== "me").forEach((spot) => {
+              const def = STATUS.find((st) => st.key === spot.status) || STATUS[0];
+              const marker = new gmaps.Marker({ position: spot.position, map, title: statusLabel(def.key) });
+              // Gender unknown → anon border
+              marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
+              const content = `
+                <div style=\"min-width:200px; line-height:1.3\">\n                  <div><strong>${def.icon} ${statusLabel(def.key)}</strong></div>\n                  ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                  <button id=\"send-${spot.id}\" style=\"margin-top:8px\">${L.map.sendRequest}</button>\n                </div>
+              `;
+              const info = new gmaps.InfoWindow({ content });
+              marker.addListener("click", () => info.open({ anchor: marker, map }));
+              gmaps.event.addListener(info, "domready", () => {
+                const btn = document.getElementById(`send-${spot.id}`);
+                if (btn) btn.onclick = () => sendRequestToUser({
+                  id: spot.userId,
+                  name: spot.userName || spot.userId || "User",
+                  status: def ? statusLabel(def.key) : "",
+                  message: spot.message || "",
                 });
-                markersRef.current.push({ marker, info });
               });
-            } catch {
-              toast.add({ message: "Failed to load spots", type: "error" });
-            }
-          })();
+              markersRef.current.push({ marker, info });
+            });
+          } catch {
+            toast.add({ message: "Failed to load spots", type: "error" });
+          }
         }
-      })
-      .catch((e) => {
-        // eslint-disable-next-line no-console
+      } catch (e) {
         console.error("Failed to load Google Maps API", e);
-      });
+        toast.add({ message: "Failed to load map", type: "error" });
+      }
+    })();
 
     return () => {
       cancelled = true;
