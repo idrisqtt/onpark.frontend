@@ -36,46 +36,9 @@ function normalizeConversation(c) {
 }
 
 function seedData() {
-  const now = Date.now();
   return {
-    conversations: [
-      {
-        id: "conv_anna",
-        senderId: "me",
-        receiverId: "anna",
-        createdAt: now - 1000 * 60 * 60,
-        senderStatus: "coffee",
-        receiverStatus: "walk",
-        name: "Anna",
-        isNew: true,
-        unread: 1,
-        messages: [
-          {
-            id: "m1",
-            from: "them",
-            text: "Hi! Want to grab coffee?",
-            ts: now - 1000 * 60 * 60,
-            isRequest: true,
-          },
-        ],
-      },
-      {
-        id: "conv_john",
-        senderId: "me",
-        receiverId: "john",
-        createdAt: now - 1000 * 60 * 30,
-        senderStatus: "coffee",
-        receiverStatus: "walk",
-        name: "John",
-        isNew: false,
-        unread: 0,
-        messages: [
-          { id: "m2", from: "them", text: "Yo!", ts: now - 1000 * 60 * 30 },
-          { id: "m3", from: "me", text: "Hey John ✌️", ts: now - 1000 * 60 * 28 },
-        ],
-      },
-    ],
-    selectedId: "anna",
+    conversations: [],
+    selectedId: null,
   };
 }
 

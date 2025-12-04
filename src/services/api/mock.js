@@ -10,44 +10,10 @@ let profile = {
   photo: "",
 };
 
-let spots = [
-  // Seed a couple of public spots around central London for demo
-  { id: "s_anna", user_id: "anna", status: "coffee", message: "Coffee near here ☕", lat: 51.5057, lng: -0.089, created_at: Date.now() - 600000 },
-  { id: "s_john", user_id: "john", status: "walk", message: "Walk in the park 🚶", lat: 51.509, lng: -0.094, created_at: Date.now() - 300000 },
-];
+let spots = [];
 
 let messages = {
-  conversations: [
-    {
-      id: "conv_anna",
-      sender_id: "me",
-      receiver_id: "anna",
-      created_at: Date.now() - 600000,
-      sender_status: "coffee",
-      receiver_status: "walk",
-      name: "Anna",
-      unread: 1,
-      is_new: true,
-      messages: [
-        { id: "m1", from: "them", text: "Hi! Want to grab coffee?", ts: Date.now() - 600000, is_request: true },
-      ],
-    },
-    {
-      id: "conv_john",
-      sender_id: "me",
-      receiver_id: "john",
-      created_at: Date.now() - 300000,
-      sender_status: "coffee",
-      receiver_status: "walk",
-      name: "John",
-      unread: 0,
-      is_new: false,
-      messages: [
-        { id: "m2", from: "them", text: "Yo!", ts: Date.now() - 300000 },
-        { id: "m3", from: "me", text: "Hey John ✌️", ts: Date.now() - 280000 },
-      ],
-    },
-  ],
+  conversations: [],
 };
 
 export async function mockGetProfile() {

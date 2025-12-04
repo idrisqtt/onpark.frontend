@@ -10,29 +10,6 @@ import { useToast } from "../app/providers/toast/ToastProvider";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
 
-const users = [
-  {
-    id: 1,
-    name: "Anna",
-    lat: 51.505,
-    lng: -0.09,
-    status: "Coffee?",
-    statusKey: "coffee",
-    gender: "female",
-    photo: "https://i.pravatar.cc/64?img=32",
-  },
-  {
-    id: 2,
-    name: "John",
-    lat: 51.51,
-    lng: -0.1,
-    status: "Walk?",
-    statusKey: "walk",
-    gender: "male",
-    photo: "https://i.pravatar.cc/64?img=15",
-  },
-];
-
 function MapPage() {
   const mapRef = React.useRef(null);
   const mapInstanceRef = React.useRef(null);
@@ -48,7 +25,6 @@ function MapPage() {
   const [showInviteModal, setShowInviteModal] = React.useState(false);
   const [inviteText, setInviteText] = React.useState("");
   const pendingSpotRef = React.useRef(null); // { pos, statusKey }
-  const spawnedMockRef = React.useRef(false);
   const profileCacheRef = React.useRef({ gender: "anon", photo: "" });
   const GENDER_COLORS = { male: "#1a73e8", female: "#e91e63", anon: "#f4b400" };
   const toast = useToast();
@@ -206,57 +182,7 @@ function MapPage() {
         });
         mapInstanceRef.current = map;
 
-        // Add markers with InfoWindows
-        const created = users.map((u) => {
-          const marker = new gmaps.Marker({
-            position: { lat: u.lat, lng: u.lng },
-            map,
-            title: u.name,
-          });
-
-          // Marker icon with status emoji + gender border
-          const def = STATUS.find((s) => s.key === u.statusKey) || STATUS[0];
-          const genderColor = GENDER_COLORS[u.gender] || GENDER_COLORS.anon;
-          marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: genderColor }));
-
-          const photo = u.photo || "https://i.pravatar.cc/64?u=" + encodeURIComponent(String(u.id));
-          const content = `
-            <div style="min-width:200px; display:flex; align-items:flex-start; gap:10px">
-              <img id="avatar-user-${u.id}" src="${photo}" alt="${u.name}" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
-              <div style="line-height:1.3; min-width:0">
-                <div><strong>${u.name}</strong></div>
-                <div style="color:#5f6368; word-break:break-word;">${u.statusKey ? (L.status[u.statusKey] || u.statusKey) : (u.status || "")}</div>
-                <button id="send-${u.id}" style="margin-top:6px">${L.map.sendRequest}</button>
-              </div>
-            </div>
-          `;
-          const info = new gmaps.InfoWindow({ content });
-
-          marker.addListener("click", () => {
-            info.open({ anchor: marker, map });
-          });
-
-          // Attach click handlers when InfoWindow DOM is ready
-          gmaps.event.addListener(info, "domready", () => {
-            const btn = document.getElementById(`send-${u.id}`);
-            if (btn) {
-              btn.onclick = () => { sendRequestToUser(u); };
-            }
-            const avatar = document.getElementById(`avatar-user-${u.id}`);
-            if (avatar) {
-              avatar.onclick = () => {
-                try {
-                  window.location.href = `/profile?user=${encodeURIComponent(u.id)}`;
-                } catch {
-                  window.location.href = "/profile";
-                }
-              };
-            }
-          });
-
-          return { marker, info };
-        });
-        markersRef.current = created;
+        markersRef.current = [];
 
         // Restore my shared spot from API when enabled
         if (USE_API) {
@@ -471,60 +397,6 @@ function MapPage() {
         // Center and zoom in a bit
         map.panTo(position);
         if (map.getZoom() < 15) map.setZoom(15);
-
-        // Spawn two mock users near you (once)
-        if (!spawnedMockRef.current) {
-          const baseLat = position.lat;
-          const baseLng = position.lng;
-          const offsets = [
-            { dLat: 0.0007, dLng: 0.0009, name: "Ella", status: "Coffee?", statusKey: "coffee", gender: "female", photo: "https://i.pravatar.cc/64?img=47" },
-            { dLat: -0.0006, dLng: 0.0005, name: "Max", status: "Walk?", statusKey: "walk", gender: "male", photo: "https://i.pravatar.cc/64?img=12" },
-          ];
-          offsets.forEach((o, i) => {
-            const u = {
-              id: 1000 + i,
-              name: o.name,
-              lat: baseLat + o.dLat,
-              lng: baseLng + o.dLng,
-              status: o.status,
-              photo: o.photo,
-            };
-            const marker = new gmaps.Marker({
-              position: { lat: u.lat, lng: u.lng },
-              map,
-              title: u.name,
-            });
-            const def2 = STATUS.find((s) => s.key === (o.statusKey || "")) || STATUS[0];
-            const border2 = GENDER_COLORS[o.gender] || GENDER_COLORS.anon;
-            marker.setIcon(makeMarkerIcon(gmaps, { emoji: def2.icon, borderColor: border2 }));
-            const photo = u.photo || "https://i.pravatar.cc/64?u=" + encodeURIComponent(String(u.id));
-            const content = `
-              <div style="min-width:200px; display:flex; align-items:flex-start; gap:10px">
-                <img id="avatar-user-${u.id}" src="${photo}" alt="${u.name}" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
-                <div style="line-height:1.3; min-width:0">
-                  <div><strong>${u.name}</strong></div>
-                  <div style="color:#5f6368; word-break:break-word;">${o.statusKey ? (L.status[o.statusKey] || o.statusKey) : (u.status || "")}</div>
-                  <button id="send-${u.id}" style="margin-top:6px">${L.map.sendRequest}</button>
-                </div>
-              </div>
-            `;
-            const info = new gmaps.InfoWindow({ content });
-            marker.addListener("click", () => info.open({ anchor: marker, map }));
-            gmaps.event.addListener(info, "domready", () => {
-              const btn = document.getElementById(`send-${u.id}`);
-              if (btn) btn.onclick = () => { sendRequestToUser(u); };
-              const avatar = document.getElementById(`avatar-user-${u.id}`);
-              if (avatar) {
-                avatar.onclick = () => {
-                  try { window.location.href = `/profile?user=${encodeURIComponent(u.id)}`; }
-                  catch { window.location.href = "/profile"; }
-                };
-              }
-            });
-            markersRef.current.push({ marker, info });
-          });
-          spawnedMockRef.current = true;
-        }
 
         setLocating(false);
       },
