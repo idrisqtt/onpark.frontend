@@ -246,9 +246,14 @@ function MapPage() {
         if (USE_API) {
           (async () => {
             const tid = toast.add({ message: "Loading spots…", duration: 0 });
-            await refreshMySpotFromApi(gmaps, map);
-            toast.remove(tid);
-          })().catch(() => toast.add({ message: "Failed to load spots", type: "error" }));
+            try {
+              await refreshMySpotFromApi(gmaps, map);
+            } catch (err) {
+              toast.add({ message: "Failed to load spots", type: "error" });
+            } finally {
+              toast.remove(tid);
+            }
+          })();
         }
 
         // Restore my shared spot from localStorage (when API disabled)
@@ -379,48 +384,11 @@ function MapPage() {
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        const gmaps = window.google.maps;
+        const { latitude, longitude } = pos.coords;
         const map = mapInstanceRef.current;
         const position = { lat: latitude, lng: longitude };
-
-        // Create or update the user's marker with emoji and gender border
-        if (!userMarkerRef.current) {
-          userMarkerRef.current = new gmaps.Marker({ position, map, title: "Your location" });
-          const def = STATUS.find((s) => s.key === status) || STATUS[0];
-          const borderColor = GENDER_COLORS[getProfileGender()] || GENDER_COLORS.anon;
-          userMarkerRef.current.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor }));
-        } else {
-          userMarkerRef.current.setPosition(position);
-          userMarkerRef.current.setMap(map);
-          const def = STATUS.find((s) => s.key === status) || STATUS[0];
-          const borderColor = GENDER_COLORS[getProfileGender()] || GENDER_COLORS.anon;
-          userMarkerRef.current.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor }));
-        }
-
-        // Accuracy circle (~radius in meters)
-        if (!userAccuracyRef.current) {
-          userAccuracyRef.current = new gmaps.Circle({
-            strokeColor: activeColor,
-            strokeOpacity: 0.4,
-            strokeWeight: 1,
-            fillColor: activeColor,
-            fillOpacity: 0.1,
-            map,
-            center: position,
-            radius: Math.max(accuracy || 0, 10),
-          });
-        } else {
-          userAccuracyRef.current.setCenter(position);
-          userAccuracyRef.current.setRadius(Math.max(accuracy || 0, 10));
-          userAccuracyRef.current.setMap(map);
-          userAccuracyRef.current.setOptions({ strokeColor: activeColor, fillColor: activeColor });
-        }
-
-        // Center and zoom in a bit
         map.panTo(position);
         if (map.getZoom() < 15) map.setZoom(15);
-
         setLocating(false);
       },
       (err) => {
@@ -430,7 +398,7 @@ function MapPage() {
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
-  }, [activeColor]);
+  }, []);
 
   // When status changes, persist and update marker color if present
   React.useEffect(() => {
@@ -502,6 +470,22 @@ function MapPage() {
     };
   }, [pickingStatus, STATUS]);
 
+  // On mount, center map to current location if available (no marker)
+  React.useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+        const position = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        map.setCenter(position);
+        if (map.getZoom() < 14) map.setZoom(14);
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+    );
+  }, []);
+
   // Save/cancel invite message after picking a spot
   const handleInviteSave = React.useCallback(async () => {
     const gmaps = window.google && window.google.maps;
@@ -553,14 +537,15 @@ function MapPage() {
 
     // Persist
     if (USE_API) {
+      const tid = toast.add({ message: "Publishing spot…", duration: 0 });
       try {
-        const tid = toast.add({ message: "Publishing spot…", duration: 0 });
         await api.createSpot({ status: pending.statusKey, position: pos, message: safeMsg });
         await refreshMySpotFromApi(gmaps, map); // ensure only server spot is shown
-        toast.remove(tid);
         toast.add({ message: "Spot published", type: "success" });
       } catch {
         toast.add({ message: "Failed to publish spot", type: "error" });
+      } finally {
+        toast.remove(tid);
       }
     } else {
       try {
