@@ -54,10 +54,17 @@
 
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../state/authProvider";
-import { getProfile } from "../api/profileApi";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getProfile, getProfileById } from "../api/profileApi";
 
 function ProfilePage() {
   const { user, setUser, saveProfile } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = new URLSearchParams(location.search);
+  const targetUserId = params.get("user");
+  const from = params.get("from");
+  const viewingOther = Boolean(targetUserId);
   const [name, setName] = useState(user?.Name || user?.name || "");
   const [firstName, setFirstName] = useState(user?.FirstName || user?.firstName || "");
   const [lastName, setLastName] = useState(user?.LastName || user?.lastName || "");
@@ -67,12 +74,18 @@ function ProfilePage() {
   const [interests, setInterests] = useState(user?.Interests || user?.interests || []);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [otherProfile, setOtherProfile] = useState(null);
 
   // Fetch profile when page mounts so navigating to Profile triggers backend call
   useEffect(() => {
     let cancelled = false;
     const fetchProfile = async () => {
       try {
+        if (viewingOther && targetUserId) {
+          const res = await getProfileById(targetUserId);
+          if (!cancelled) setOtherProfile(res.data);
+          return;
+        }
         const res = await getProfile();
         if (!cancelled) setUser(res.data);
       } catch (err) {
@@ -81,17 +94,20 @@ function ProfilePage() {
     };
     fetchProfile();
     return () => { cancelled = true; };
-  }, [setUser]);
+  }, [setUser, viewingOther, targetUserId]);
 
   // Sync local state when user changes
+  const activeProfile = viewingOther ? otherProfile : user;
+
   useEffect(() => {
-    setName(user?.Name || user?.name || "");
-    setFirstName(user?.FirstName || user?.firstName || "");
-    setLastName(user?.LastName || user?.lastName || "");
-    setAge(user?.Age || user?.age || "");
-    setGender(user?.Gender || user?.gender || "anon");
-    setInterests(user?.Interests || user?.interests || []);
-  }, [user]);
+    const src = activeProfile || {};
+    setName(src?.Name || src?.name || "");
+    setFirstName(src?.FirstName || src?.firstName || "");
+    setLastName(src?.LastName || src?.lastName || "");
+    setAge(src?.Age || src?.age || "");
+    setGender(src?.Gender || src?.gender || "anon");
+    setInterests(src?.Interests || src?.interests || []);
+  }, [activeProfile]);
 
   const addInterest = () => {
     const val = interestInput.trim();
@@ -110,6 +126,7 @@ function ProfilePage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (viewingOther) return; // read-only for other profiles
     setSaving(true);
     setMessage("");
 
@@ -131,13 +148,23 @@ function ProfilePage() {
     }
   };
 
-  if (!user) return <div>No profile loaded</div>;
+  if (!activeProfile) return <div>No profile loaded</div>;
 
-  const username = user?.Username || user?.username;
+  const username = activeProfile?.Username || activeProfile?.username;
+  const readOnly = viewingOther;
+
+  const username = activeProfile?.Username || activeProfile?.username;
 
   return (
     <div style={{ padding: 16 }}>
-      <h2>Profile</h2>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+        {from === "messages" && (
+          <button type="button" onClick={() => navigate(-1)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #ddd", background: "#f8f9fa" }}>
+            ← Back to Messages
+          </button>
+        )}
+        <h2 style={{ margin: 0 }}>Profile</h2>
+      </div>
 
       {username && (
         <p>
@@ -152,6 +179,7 @@ function ProfilePage() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
+            readOnly={readOnly}
           />
         </div>
 
@@ -161,6 +189,7 @@ function ProfilePage() {
           <input
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
+            readOnly={readOnly}
           />
         </div>
 
@@ -170,6 +199,7 @@ function ProfilePage() {
           <input
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
+            readOnly={readOnly}
           />
         </div>
 
@@ -179,13 +209,14 @@ function ProfilePage() {
           <input
             value={age}
             onChange={(e) => setAge(e.target.value)}
+            readOnly={readOnly}
           />
         </div>
 
         <div>
           <label>Gender</label>
           <br />
-          <select value={gender} onChange={(e) => setGender(e.target.value)}>
+          <select value={gender} onChange={(e) => setGender(e.target.value)} disabled={readOnly}>
             <option value="male">Male</option>
             <option value="female">Female</option>
             <option value="anon">Anon</option>
@@ -206,29 +237,34 @@ function ProfilePage() {
                 }
               }}
               placeholder="Add interest"
+              readOnly={readOnly}
             />
-            <button type="button" onClick={addInterest}>Add</button>
+            {!readOnly && <button type="button" onClick={addInterest}>Add</button>}
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
             {interests.map((i) => (
               <span key={i} style={{ border: "1px solid #ccc", padding: "4px 8px", borderRadius: 12 }}>
                 {i}
-                <button
-                  type="button"
-                  onClick={() => removeInterest(i)}
-                  style={{ marginLeft: 6 }}
-                >
-                  ×
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => removeInterest(i)}
+                    style={{ marginLeft: 6 }}
+                  >
+                    ×
+                  </button>
+                )}
               </span>
             ))}
             {interests.length === 0 && <span style={{ color: "#777" }}>No interests yet</span>}
           </div>
         </div>
 
-        <button type="submit" disabled={saving} style={{ marginTop: 12 }}>
-          {saving ? "Saving..." : "Save"}
-        </button>
+        {!readOnly && (
+          <button type="submit" disabled={saving} style={{ marginTop: 12 }}>
+            {saving ? "Saving..." : "Save"}
+          </button>
+        )}
       </form>
 
       {message && <p style={{ marginTop: 8 }}>{message}</p>}

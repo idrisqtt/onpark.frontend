@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { getStrings, getLang } from "../lib/i18n";
 import { useToast } from "../app/providers/toast/ToastProvider";
 import Avatar from "../components/ui/Avatar";
@@ -77,11 +78,14 @@ function RequestsPage() {
   const [state, setState] = useState(() => load());
   const [input, setInput] = useState("");
   const [selectedProfile, setSelectedProfile] = useState(null);
+  const [profileCache, setProfileCache] = useState({}); // userId -> profile
   const scrollRef = useRef(null);
   const toast = useToast();
   const [lang, setLang] = useState(() => getLang());
   const { user: authUser } = useAuth();
+  const navigate = useNavigate();
   const L = getStrings(lang);
+  const profileLoadingRef = useRef(new Set());
   useEffect(() => {
     const onChange = () => setLang(getLang());
     window.addEventListener("storage", onChange);
@@ -101,6 +105,8 @@ function RequestsPage() {
   };
   const photoFor = (conv) => {
     const id = getOtherUserId(conv) || conv.receiverId || conv.id;
+    const cached = id ? profileCache[id] : null;
+    if (cached?.photoUrl || cached?.photo) return cached.photoUrl || cached.photo;
     if (selectedProfile?.photoUrl || selectedProfile?.photo) return selectedProfile.photoUrl || selectedProfile.photo;
     if (id === "anna") return "https://i.pravatar.cc/64?img=32";
     if (id === "john") return "https://i.pravatar.cc/64?img=15";
@@ -108,8 +114,7 @@ function RequestsPage() {
   };
   const goProfile = (conv) => {
     const userId = getOtherUserId(conv) || conv.receiverId || conv.id;
-    try { window.location.href = `/profile?user=${encodeURIComponent(userId)}`; }
-    catch { window.location.href = "/profile"; }
+    navigate(`/profile?user=${encodeURIComponent(userId)}&from=messages`);
   };
 
   useEffect(() => {
@@ -132,14 +137,43 @@ function RequestsPage() {
     let cancelled = false;
     (async () => {
       try {
+        if (profileCache[otherId]) {
+          setSelectedProfile(profileCache[otherId]);
+          return;
+        }
         const res = await getProfileById(otherId);
-        if (!cancelled) setSelectedProfile(res.data || null);
+        if (!cancelled) {
+          setSelectedProfile(res.data || null);
+          setProfileCache((c) => ({ ...c, [otherId]: res.data || null }));
+        }
       } catch (err) {
         if (!cancelled) setSelectedProfile(null);
       }
     })();
     return () => { cancelled = true; };
-  }, [selected, currentUserId]);
+  }, [selected, currentUserId, profileCache]);
+
+  // Prefetch profile photos for conversation list
+  useEffect(() => {
+    const missing = [];
+    state.conversations.forEach((c) => {
+      const otherId = getOtherUserId(c);
+      if (!otherId) return;
+      if (profileCache[otherId]) return;
+      if (profileLoadingRef.current.has(otherId)) return;
+      missing.push(otherId);
+      profileLoadingRef.current.add(otherId);
+    });
+    if (!missing.length) return;
+    (async () => {
+      for (const id of missing) {
+        try {
+          const res = await getProfileById(id);
+          setProfileCache((c) => ({ ...c, [id]: res.data || null }));
+        } catch {}
+      }
+    })();
+  }, [state.conversations, profileCache]);
 
   const openConversation = (id) => {
     setState((s) => ({
