@@ -21,6 +21,7 @@ function MapPage() {
   const mapClickListenerRef = React.useRef(null);
   const conversationMapRef = React.useRef({});
   const [locating, setLocating] = React.useState(false);
+  const [mapReady, setMapReady] = React.useState(false);
   const [pickingStatus, setPickingStatus] = React.useState(null); // 'coffee' | 'walk' | 'travel' | null
   const [showInviteModal, setShowInviteModal] = React.useState(false);
   const [inviteText, setInviteText] = React.useState("");
@@ -239,6 +240,7 @@ function MapPage() {
           disableDefaultUI: true,
         });
         mapInstanceRef.current = map;
+        setMapReady(true);
 
         markersRef.current = [];
 
@@ -470,9 +472,9 @@ function MapPage() {
     };
   }, [pickingStatus, STATUS]);
 
-  // On mount, center map to current location if available (no marker)
+  // Center map to current location when map is ready (no marker)
   React.useEffect(() => {
-    if (!navigator.geolocation) return;
+    if (!mapReady || !navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const map = mapInstanceRef.current;
@@ -484,7 +486,7 @@ function MapPage() {
       () => {},
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
-  }, []);
+  }, [mapReady]);
 
   // Save/cancel invite message after picking a spot
   const handleInviteSave = React.useCallback(async () => {
