@@ -7,3 +7,8 @@ export function getProfile() {
 export function updateProfile(payload) {
   return client.put("/profile", payload);
 }
+
+// Fetch another user's profile by id
+export function getProfileById(userId) {
+  return client.get(`/profile/${encodeURIComponent(userId)}`);
+}

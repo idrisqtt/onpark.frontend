@@ -4,6 +4,8 @@ import { useToast } from "../app/providers/toast/ToastProvider";
 import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
+import { getProfileById } from "../api/profileApi";
+import { useAuth } from "../state/authProvider";
 import api from "../services/api/client";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
@@ -111,9 +113,11 @@ function timeShort(ts) {
 function RequestsPage() {
   const [state, setState] = useState(() => load());
   const [input, setInput] = useState("");
+  const [selectedProfile, setSelectedProfile] = useState(null);
   const scrollRef = useRef(null);
   const toast = useToast();
   const [lang, setLang] = useState(() => getLang());
+  const { user: authUser } = useAuth();
   const L = getStrings(lang);
   useEffect(() => {
     const onChange = () => setLang(getLang());
@@ -124,14 +128,23 @@ function RequestsPage() {
       window.removeEventListener("i18n:change", onChange);
     };
   }, []);
+  const currentUserId = authUser?.id || authUser?.Id || "";
+
+  const getOtherUserId = (conv) => {
+    if (!conv) return "";
+    if (conv.senderId && conv.senderId === currentUserId) return conv.receiverId || "";
+    if (conv.receiverId && conv.receiverId === currentUserId) return conv.senderId || "";
+    return conv.receiverId || conv.senderId || "";
+  };
   const photoFor = (conv) => {
-    const id = conv.receiverId || conv.id;
+    const id = getOtherUserId(conv) || conv.receiverId || conv.id;
+    if (selectedProfile?.photoUrl || selectedProfile?.photo) return selectedProfile.photoUrl || selectedProfile.photo;
     if (id === "anna") return "https://i.pravatar.cc/64?img=32";
     if (id === "john") return "https://i.pravatar.cc/64?img=15";
     return `https://i.pravatar.cc/64?u=${encodeURIComponent(String(id))}`;
   };
   const goProfile = (conv) => {
-    const userId = conv.receiverId || conv.id;
+    const userId = getOtherUserId(conv) || conv.receiverId || conv.id;
     try { window.location.href = `/profile?user=${encodeURIComponent(userId)}`; }
     catch { window.location.href = "/profile"; }
   };
@@ -145,6 +158,25 @@ function RequestsPage() {
     () => conversations.find((c) => c.id === state.selectedId) || conversations[0],
     [conversations, state.selectedId]
   );
+
+  // Fetch other participant profile when selection changes
+  useEffect(() => {
+    const otherId = getOtherUserId(selected);
+    if (!otherId) {
+      setSelectedProfile(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await getProfileById(otherId);
+        if (!cancelled) setSelectedProfile(res.data || null);
+      } catch (err) {
+        if (!cancelled) setSelectedProfile(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selected, currentUserId]);
 
   const openConversation = (id) => {
     setState((s) => ({
@@ -268,7 +300,8 @@ function RequestsPage() {
     if (!USE_API) return;
     const map = {};
     state.conversations.forEach((c) => {
-      if (c.receiverId) map[c.receiverId] = c.id;
+      const otherId = getOtherUserId(c);
+      if (otherId) map[otherId] = c.id;
     });
     try { localStorage.setItem("onpark_conversation_map", JSON.stringify(map)); } catch {}
   }, [state.conversations]);
@@ -305,34 +338,39 @@ function RequestsPage() {
       {/* Chat view */}
       {selected && (
         <div className="chat">
-            <div className="chat-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Avatar src={photoFor(selected)} alt={selected.name} title={L.messages.viewProfile} onClick={() => goProfile(selected)} />
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span>{selected.name}</span>
-                  <span style={{ fontSize: 12, color: "#666" }}>
-                    Started: {new Date(selected.createdAt || Date.now()).toLocaleDateString()} • {L.status[selected.senderStatus] || selected.senderStatus || ""} / {L.status[selected.receiverStatus] || selected.receiverStatus || ""}
-                  </span>
-                </div>
-              </div>
-            <Button onClick={() => goProfile(selected)} title={L.messages.viewProfile} size="sm">{L.messages.viewProfile}</Button>
-            </div>
+      <div className="chat-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Avatar src={photoFor(selected)} alt={selected.name} title={L.messages.viewProfile} onClick={() => goProfile(selected)} />
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <span>{selectedProfile?.name || selected.name}</span>
+            {selectedProfile?.username && <span style={{ color: "#666", fontSize: 12 }}>@{selectedProfile.username}</span>}
+            <span style={{ fontSize: 12, color: "#666" }}>
+              Started: {new Date(selected.createdAt || Date.now()).toLocaleDateString()} • {L.status[selected.senderStatus] || selected.senderStatus || ""} / {L.status[selected.receiverStatus] || selected.receiverStatus || ""}
+            </span>
+          </div>
+        </div>
+      <Button onClick={() => goProfile(selected)} title={L.messages.viewProfile} size="sm">{L.messages.viewProfile}</Button>
+      </div>
           <div className="messages" id="scrollable" ref={scrollRef}>
-            {selected.messages.map((m) => (
-              <div
-                key={m.id}
-                className={`bubble ${m.from === "me" ? "me" : m.from === "system" ? "system" : "them"}${m.isRequest ? " request" : ""}`}
-                title={new Date(m.ts).toLocaleString()}
-              >
-                {m.text}
-                {m.isRequest && (
-                  <div className="actions">
-                    <Button variant="primary" size="sm" onClick={() => acceptRequest(m.id)}>{L.messages.accept}</Button>
-                    <Button variant="outline" size="sm" onClick={() => declineRequest(m.id)}>{L.messages.decline}</Button>
-                  </div>
-                )}
-              </div>
-            ))}
+            {selected.messages.map((m) => {
+              const isMine = m.from === currentUserId || m.from === "me";
+              const bubbleClass = `bubble ${m.from === "system" ? "system" : isMine ? "me" : "them"}${m.isRequest ? " request" : ""}`;
+              return (
+                <div
+                  key={m.id}
+                  className={bubbleClass}
+                  title={new Date(m.ts).toLocaleString()}
+                >
+                  {m.text}
+                  {m.isRequest && (
+                    <div className="actions">
+                      <Button variant="primary" size="sm" onClick={() => acceptRequest(m.id)}>{L.messages.accept}</Button>
+                      <Button variant="outline" size="sm" onClick={() => declineRequest(m.id)}>{L.messages.decline}</Button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <div className="composer">
             <input
