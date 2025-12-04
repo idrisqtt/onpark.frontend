@@ -94,8 +94,39 @@ class ApiClient {
 
   async sendMessage(conversationId, text) {
     if (USE_MOCK) return mockSendMessage(conversationId, text);
-    await apiFetch(`/conversations/${encodeURIComponent(conversationId)}/messages`, { method: "POST", body: { text } });
-    return true;
+
+    if (!BASE) throw new Error("API base URL is not configured");
+    const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), 10000);
+    const path = `/conversations/${encodeURIComponent(conversationId)}/messages`;
+    try {
+      const res = await fetch(BASE + path, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({ text }),
+        signal: ctrl.signal,
+      });
+
+      // 201 => new conversation created and returned; 204 => appended to existing
+      if (res.status === 201) {
+        const data = await res.json().catch(() => ({}));
+        const conv = conversationFromWire(data);
+        return { created: true, conversationId: conv?.id || conversationId, conversation: conv };
+      }
+      if (res.status === 204) {
+        return { created: false, conversationId, conversation: null };
+      }
+      if (!res.ok) throw new Error(`API ${res.status}`);
+      const data = await res.json().catch(() => ({}));
+      const conv = conversationFromWire(data);
+      return { created: false, conversationId: conv?.id || conversationId, conversation: conv };
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 }
 

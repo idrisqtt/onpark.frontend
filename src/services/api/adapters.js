@@ -58,9 +58,16 @@ export function spotToWire(s) {
 /** @param {any} w */
 export function conversationFromWire(w) {
   if (!w) return null;
+  const receiverId = String(w.receiver_id ?? w.receiverId ?? "");
+  const senderId = String(w.sender_id ?? w.senderId ?? "");
   return {
     id: String(w.id ?? ""),
-    name: String(w.name ?? ""),
+    // name: String(w.name ?? w.receiverName ?? receiverId || senderId || ""),
+    senderId,
+    receiverId,
+    createdAt: Number(w.created_at ?? w.createdAt ?? Date.now()),
+    senderStatus: w.sender_status ?? w.senderStatus,
+    receiverStatus: w.receiver_status ?? w.receiverStatus,
     unread: Number(w.unread ?? 0),
     isNew: Boolean(w.is_new ?? w.isNew ?? false),
     messages: Array.isArray(w.messages) ? w.messages.map(messageFromWire) : [],
@@ -78,4 +85,3 @@ export function messageFromWire(w) {
     isRequest: Boolean(w.is_request ?? w.isRequest ?? false),
   };
 }
-

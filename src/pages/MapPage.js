@@ -42,6 +42,7 @@ function MapPage() {
   const mySpotMarkerRef = React.useRef(null);
   const mySpotInfoRef = React.useRef(null);
   const mapClickListenerRef = React.useRef(null);
+  const conversationMapRef = React.useRef({});
   const [locating, setLocating] = React.useState(false);
   const [pickingStatus, setPickingStatus] = React.useState(null); // 'coffee' | 'walk' | 'travel' | null
   const [showInviteModal, setShowInviteModal] = React.useState(false);
@@ -63,6 +64,9 @@ function MapPage() {
         conv = {
           id: String(targetId),
           name: targetName || "User",
+          receiverId: String(targetId),
+          senderId: "them",
+          createdAt: now,
           isNew: true,
           unread: 0,
           messages: [],
@@ -92,7 +96,14 @@ function MapPage() {
     try {
       const tid = toast.add({ message: `Sending to ${name}…`, duration: 0 });
       if (USE_API) {
-        await api.sendMessage(String(target.id), text);
+        const existingConvId = conversationMapRef.current[target.id];
+        const res = await api.sendMessage(existingConvId || String(target.id), text);
+        const newId = (res?.conversation && res.conversation.id) || (res?.created ? res.conversationId : null);
+        if (newId) {
+          const nextMap = { ...conversationMapRef.current, [target.id]: newId };
+          conversationMapRef.current = nextMap;
+          try { localStorage.setItem("onpark_conversation_map", JSON.stringify(nextMap)); } catch {}
+        }
       } else {
         persistLocalRequest(target.id, name, text);
       }
@@ -129,6 +140,11 @@ function MapPage() {
   // Language (EN/RU/KZ) via shared i18n
   const [lang, setLangState] = React.useState(() => getLang());
   React.useEffect(() => {
+    try {
+      const rawMap = localStorage.getItem("onpark_conversation_map");
+      if (rawMap) conversationMapRef.current = JSON.parse(rawMap);
+    } catch {}
+
     const onChange = () => setLangState(getLang());
     window.addEventListener("storage", onChange);
     window.addEventListener("i18n:change", onChange);

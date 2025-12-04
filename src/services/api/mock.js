@@ -19,7 +19,12 @@ let spots = [
 let messages = {
   conversations: [
     {
-      id: "anna",
+      id: "conv_anna",
+      sender_id: "me",
+      receiver_id: "anna",
+      created_at: Date.now() - 600000,
+      sender_status: "coffee",
+      receiver_status: "walk",
       name: "Anna",
       unread: 1,
       is_new: true,
@@ -28,7 +33,12 @@ let messages = {
       ],
     },
     {
-      id: "john",
+      id: "conv_john",
+      sender_id: "me",
+      receiver_id: "john",
+      created_at: Date.now() - 300000,
+      sender_status: "coffee",
+      receiver_status: "walk",
       name: "John",
       unread: 0,
       is_new: false,
@@ -71,11 +81,27 @@ export async function mockListConversations() {
 
 export async function mockSendMessage(convId, text) {
   await sleep(120);
-  const conv = messages.conversations.find((c) => c.id === convId);
-  if (!conv) return null;
-  const msg = { id: Math.random().toString(36).slice(2), from: "me", text, ts: Date.now() };
+  let conv = messages.conversations.find((c) => c.id === convId || c.receiver_id === convId);
+  const now = Date.now();
+  const msg = { id: Math.random().toString(36).slice(2), from: "me", text, ts: now };
+  if (!conv) {
+    conv = {
+      id: `conv_${Math.random().toString(36).slice(2)}`,
+      sender_id: "me",
+      receiver_id: String(convId),
+      created_at: now,
+      sender_status: "coffee",
+      receiver_status: "walk",
+      name: String(convId),
+      unread: 0,
+      is_new: true,
+      messages: [msg],
+    };
+    messages.conversations.push(conv);
+    return { created: true, conversationId: conv.id, conversation: conversationFromWire(conv) };
+  }
   conv.messages.push(msg);
-  return true;
+  return { created: false, conversationId: conv.id, conversation: conversationFromWire(conv) };
 }
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }

@@ -10,12 +10,40 @@ const USE_API = process.env.REACT_APP_USE_API === "1";
 
 const STORAGE_KEY = "onpark_messages";
 
+function normalizeConversation(c) {
+  if (!c) return null;
+  const messages = Array.isArray(c.messages) ? c.messages : [];
+  return {
+    id: String(c.id || c.conversationId || ""),
+    name: String(c.name || c.receiverId || c.senderId || ""),
+    senderId: String(c.senderId || c.sender_id || ""),
+    receiverId: String(c.receiverId || c.receiver_id || c.id || ""),
+    createdAt: Number(c.createdAt || c.created_at || Date.now()),
+    senderStatus: c.senderStatus || c.sender_status,
+    receiverStatus: c.receiverStatus || c.receiver_status,
+    unread: Number(c.unread || 0),
+    isNew: Boolean(c.isNew || c.is_new || false),
+    messages: messages.map((m) => ({
+      id: String(m.id || Math.random().toString(36).slice(2)),
+      from: m.from === "me" || m.from === "them" || m.from === "system" ? m.from : "them",
+      text: String(m.text || ""),
+      ts: Number(m.ts || m.timestamp || Date.now()),
+      isRequest: Boolean(m.isRequest || m.is_request || false),
+    })),
+  };
+}
+
 function seedData() {
   const now = Date.now();
   return {
     conversations: [
       {
-        id: "anna",
+        id: "conv_anna",
+        senderId: "me",
+        receiverId: "anna",
+        createdAt: now - 1000 * 60 * 60,
+        senderStatus: "coffee",
+        receiverStatus: "walk",
         name: "Anna",
         isNew: true,
         unread: 1,
@@ -30,7 +58,12 @@ function seedData() {
         ],
       },
       {
-        id: "john",
+        id: "conv_john",
+        senderId: "me",
+        receiverId: "john",
+        createdAt: now - 1000 * 60 * 30,
+        senderStatus: "coffee",
+        receiverStatus: "walk",
         name: "John",
         isNew: false,
         unread: 0,
@@ -47,7 +80,15 @@ function seedData() {
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        ...parsed,
+        conversations: Array.isArray(parsed.conversations)
+          ? parsed.conversations.map(normalizeConversation).filter(Boolean)
+          : [],
+      };
+    }
   } catch {}
   const seeded = seedData();
   try {
@@ -83,13 +124,15 @@ function RequestsPage() {
       window.removeEventListener("i18n:change", onChange);
     };
   }, []);
-  const photoFor = (id) => {
+  const photoFor = (conv) => {
+    const id = conv.receiverId || conv.id;
     if (id === "anna") return "https://i.pravatar.cc/64?img=32";
     if (id === "john") return "https://i.pravatar.cc/64?img=15";
     return `https://i.pravatar.cc/64?u=${encodeURIComponent(String(id))}`;
   };
-  const goProfile = (id) => {
-    try { window.location.href = `/profile?user=${encodeURIComponent(id)}`; }
+  const goProfile = (conv) => {
+    const userId = conv.receiverId || conv.id;
+    try { window.location.href = `/profile?user=${encodeURIComponent(userId)}`; }
     catch { window.location.href = "/profile"; }
   };
 
@@ -120,12 +163,35 @@ function RequestsPage() {
     if (USE_API) {
       try {
         const tid = toast.add({ message: "Sending…", duration: 0 });
-        await api.sendMessage(selected.id, text);
+        const res = await api.sendMessage(selected.id || selected.receiverId, text);
         toast.remove(tid);
+        const convPayload = res?.conversation ? normalizeConversation(res.conversation) : null;
+        const newConvId = convPayload?.id || res?.conversationId || selected.id;
+
+        setState((s) => {
+          let conversations = [...s.conversations];
+          if (convPayload) {
+            const hasMsg = (convPayload.messages || []).some((m) => m.text === text && m.from === "me");
+            const mergedMessages = hasMsg ? convPayload.messages : [...(convPayload.messages || []), msg];
+            const updated = { ...convPayload, messages: mergedMessages, isNew: false, unread: convPayload.unread || 0 };
+            const idx = conversations.findIndex((c) => c.id === updated.id);
+            if (idx >= 0) conversations[idx] = updated; else conversations.push(updated);
+            return { ...s, conversations, selectedId: updated.id };
+          }
+          conversations = conversations.map((c) =>
+            c.id === selected.id ? { ...c, messages: [...c.messages, msg] } : c
+          );
+          return { ...s, conversations, selectedId: newConvId || s.selectedId };
+        });
+        setInput("");
+        return;
       } catch {
         toast.add({ message: "Failed to send", type: "error" });
+        return;
       }
     }
+
+    // Local only path
     setState((s) => ({
       ...s,
       conversations: s.conversations.map((c) =>
@@ -187,7 +253,8 @@ function RequestsPage() {
         const tid = toast.add({ message: "Loading conversations…", duration: 0 });
         const convs = await api.listConversations();
         if (!alive || !convs) return;
-        setState((s) => ({ ...s, conversations: convs, selectedId: convs[0]?.id || s.selectedId }));
+        const normalized = Array.isArray(convs) ? convs.map(normalizeConversation).filter(Boolean) : [];
+        setState((s) => ({ ...s, conversations: normalized, selectedId: normalized[0]?.id || s.selectedId }));
         toast.remove(tid);
       } catch {
         toast.add({ message: "Failed to load conversations", type: "error" });
@@ -195,6 +262,16 @@ function RequestsPage() {
     })();
     return () => { alive = false; };
   }, []);
+
+  // Keep a receiverId -> conversationId map for other parts of the app (e.g., Map)
+  useEffect(() => {
+    if (!USE_API) return;
+    const map = {};
+    state.conversations.forEach((c) => {
+      if (c.receiverId) map[c.receiverId] = c.id;
+    });
+    try { localStorage.setItem("onpark_conversation_map", JSON.stringify(map)); } catch {}
+  }, [state.conversations]);
 
   return (
     <div className="messages-page">
@@ -210,7 +287,7 @@ function RequestsPage() {
               onClick={() => openConversation(c.id)}
             >
               <div className="conv-row" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Avatar src={photoFor(c.id)} alt={c.name} title={L.messages.viewProfile} onClick={(e) => { e.stopPropagation(); goProfile(c.id); }} />
+                <Avatar src={photoFor(c)} alt={c.name} title={L.messages.viewProfile} onClick={(e) => { e.stopPropagation(); goProfile(c); }} />
                 <div className="conv-name" style={{ flex: 1 }}>{c.name}</div>
                 <div className="conv-time">{last ? timeShort(last.ts) : ""}</div>
               </div>
@@ -230,10 +307,15 @@ function RequestsPage() {
         <div className="chat">
             <div className="chat-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Avatar src={photoFor(selected.id)} alt={selected.name} title={L.messages.viewProfile} onClick={() => goProfile(selected.id)} />
-                <span>{selected.name}</span>
+                <Avatar src={photoFor(selected)} alt={selected.name} title={L.messages.viewProfile} onClick={() => goProfile(selected)} />
+                <div style={{ display: "flex", flexDirection: "column" }}>
+                  <span>{selected.name}</span>
+                  <span style={{ fontSize: 12, color: "#666" }}>
+                    Started: {new Date(selected.createdAt || Date.now()).toLocaleDateString()} • {L.status[selected.senderStatus] || selected.senderStatus || ""} / {L.status[selected.receiverStatus] || selected.receiverStatus || ""}
+                  </span>
+                </div>
               </div>
-            <Button onClick={() => goProfile(selected.id)} title={L.messages.viewProfile} size="sm">{L.messages.viewProfile}</Button>
+            <Button onClick={() => goProfile(selected)} title={L.messages.viewProfile} size="sm">{L.messages.viewProfile}</Button>
             </div>
           <div className="messages" id="scrollable" ref={scrollRef}>
             {selected.messages.map((m) => (

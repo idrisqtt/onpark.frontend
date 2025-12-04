@@ -42,10 +42,14 @@
  * @typedef {Object} Conversation
  * @property {string} id
  * @property {string} name
+ * @property {string} senderId
+ * @property {string} receiverId
+ * @property {number} createdAt
+ * @property {Status=} senderStatus
+ * @property {Status=} receiverStatus
  * @property {number} unread
  * @property {boolean} isNew
  * @property {Message[]} messages
  */
 
 export {}; // Make this a module for tooling
-
