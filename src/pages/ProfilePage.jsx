@@ -153,8 +153,6 @@ function ProfilePage() {
   const username = activeProfile?.Username || activeProfile?.username;
   const readOnly = viewingOther;
 
-  const username = activeProfile?.Username || activeProfile?.username;
-
   return (
     <div style={{ padding: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
