@@ -9,6 +9,13 @@ import api from "../services/api/client";
 import { useToast } from "../app/providers/toast/ToastProvider";
 
 const USE_API = process.env.REACT_APP_USE_API === "1";
+// Status toggles (top-right)
+const STATUS = [
+  { key: "coffee", label: "Coffee", color: "#db4437", icon: "☕" },
+  { key: "walk", label: "Walk", color: "#0f9d58", icon: "🚶" },
+  { key: "travel", label: "Travel", color: "#f4b400", icon: "✈️" },
+  { key: "away", label: "Away", color: "#9aa0a6", icon: "🚫" },
+];
 
 function MapPage() {
   const mapRef = React.useRef(null);
@@ -206,13 +213,7 @@ function MapPage() {
   const L = getStrings(lang);
   const statusLabel = (key) => (L.status[key] || key);
 
-  // Status toggles (top-right)
-  const STATUS = [
-    { key: "coffee", label: "Coffee", color: "#db4437", icon: "☕" },
-    { key: "walk", label: "Walk", color: "#0f9d58", icon: "🚶" },
-    { key: "travel", label: "Travel", color: "#f4b400", icon: "✈️" },
-    { key: "away", label: "Away", color: "#9aa0a6", icon: "🚫" },
-  ];
+  
   const [status, setStatus] = React.useState(() => {
     try {
       return localStorage.getItem("onpark_status") || "coffee";
