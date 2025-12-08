@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const client = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || "https://b9980aa8e066.ngrok-free.app",
+  baseURL: process.env.REACT_APP_API_URL, //|| "https://b9980aa8e066.ngrok-free.app",
 });
 
 client.interceptors.request.use((config) => {
