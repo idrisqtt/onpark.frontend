@@ -6,13 +6,8 @@ import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
 import { getProfileById } from "../api/profileApi";
-import { listConversations } from "../api/conversationApi";
+import { listConversations, sendMessage } from "../api/conversationApi";
 import { useAuth } from "../state/authProvider";
-import api from "../services/api/client";
-
-const USE_API = process.env.REACT_APP_USE_API === "1";
-
-const STORAGE_KEY = "onpark_messages";
 
 function normalizeConversation(c) {
   if (!c) return null;
@@ -37,46 +32,16 @@ function normalizeConversation(c) {
   };
 }
 
-function seedData() {
-  return {
-    conversations: [],
-    selectedId: null,
-  };
-}
-
-function load() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        ...parsed,
-        conversations: Array.isArray(parsed.conversations)
-          ? parsed.conversations.map(normalizeConversation).filter(Boolean)
-          : [],
-      };
-    }
-  } catch {}
-  const seeded = seedData();
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
-  } catch {}
-  return seeded;
-}
-
-function save(data) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch {}
-}
-
 function timeShort(ts) {
   const d = new Date(ts);
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 function RequestsPage() {
-  const [state, setState] = useState(() => load());
+  const [state, setState] = useState(() => ({
+    conversations: [],
+    selectedId: null,
+  }));
   const [input, setInput] = useState("");
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [profileCache, setProfileCache] = useState({}); // userId -> profile
@@ -116,10 +81,6 @@ function RequestsPage() {
     const userId = getOtherUserId(conv) || conv.receiverId || conv.id;
     navigate(`/profile?user=${encodeURIComponent(userId)}&from=messages`);
   };
-
-  useEffect(() => {
-    if (!USE_API) save(state);
-  }, [state]);
 
   const conversations = state.conversations;
   const selected = useMemo(
@@ -189,45 +150,32 @@ function RequestsPage() {
     const text = input.trim();
     if (!text || !selected) return;
     const msg = { id: String(Math.random()).slice(2), from: "me", text, ts: Date.now() };
-    if (USE_API) {
-      try {
-        const tid = toast.add({ message: "Sending…", duration: 0 });
-        const res = await api.sendMessage(selected.id || selected.receiverId, text);
-        toast.remove(tid);
-        const convPayload = res?.conversation ? normalizeConversation(res.conversation) : null;
-        const newConvId = convPayload?.id || res?.conversationId || selected.id;
+    try {
+      const tid = toast.add({ message: "Sending…", duration: 0 });
+      const res = await sendMessage(selected.id || selected.receiverId, text);
+      toast.remove(tid);
+      const convPayload = res?.conversation ? normalizeConversation(res.conversation) : null;
+      const newConvId = convPayload?.id || res?.conversationId || selected.id;
 
-        setState((s) => {
-          let conversations = [...s.conversations];
-          if (convPayload) {
-            const hasMsg = (convPayload.messages || []).some((m) => m.text === text && m.from === "me");
-            const mergedMessages = hasMsg ? convPayload.messages : [...(convPayload.messages || []), msg];
-            const updated = { ...convPayload, messages: mergedMessages, isNew: false, unread: convPayload.unread || 0 };
-            const idx = conversations.findIndex((c) => c.id === updated.id);
-            if (idx >= 0) conversations[idx] = updated; else conversations.push(updated);
-            return { ...s, conversations, selectedId: updated.id };
-          }
-          conversations = conversations.map((c) =>
-            c.id === selected.id ? { ...c, messages: [...c.messages, msg] } : c
-          );
-          return { ...s, conversations, selectedId: newConvId || s.selectedId };
-        });
-        setInput("");
-        return;
-      } catch {
-        toast.add({ message: "Failed to send", type: "error" });
-        return;
-      }
+      setState((s) => {
+        let conversations = [...s.conversations];
+        if (convPayload) {
+          const hasMsg = (convPayload.messages || []).some((m) => m.text === text && m.from === "me");
+          const mergedMessages = hasMsg ? convPayload.messages : [...(convPayload.messages || []), msg];
+          const updated = { ...convPayload, messages: mergedMessages, isNew: false, unread: convPayload.unread || 0 };
+          const idx = conversations.findIndex((c) => c.id === updated.id);
+          if (idx >= 0) conversations[idx] = updated; else conversations.push(updated);
+          return { ...s, conversations, selectedId: updated.id };
+        }
+        conversations = conversations.map((c) =>
+          c.id === selected.id ? { ...c, messages: [...c.messages, msg] } : c
+        );
+        return { ...s, conversations, selectedId: newConvId || s.selectedId };
+      });
+      setInput("");
+    } catch {
+      toast.add({ message: "Failed to send", type: "error" });
     }
-
-    // Local only path
-    setState((s) => ({
-      ...s,
-      conversations: s.conversations.map((c) =>
-        c.id === selected.id ? { ...c, messages: [...c.messages, msg] } : c
-      ),
-    }));
-    setInput("");
   };
 
   useEffect(() => {
@@ -273,28 +221,8 @@ function RequestsPage() {
     }));
   };
 
-  // Initial load from API when enabled
-  // useEffect(() => {
-  //   if (!USE_API) return;
-  //   let alive = true;
-  //   (async () => {
-  //     try {
-  //       const tid = toast.add({ message: "Loading conversations…", duration: 0 });
-  //       const convs = await api.listConversations();
-  //       if (!alive || !convs) return;
-  //       const normalized = Array.isArray(convs) ? convs.map(normalizeConversation).filter(Boolean) : [];
-  //       setState((s) => ({ ...s, conversations: normalized, selectedId: normalized[0]?.id || s.selectedId }));
-  //       toast.remove(tid);
-  //     } catch {
-  //       toast.add({ message: "Failed to load conversations", type: "error" });
-  //     }
-  //   })();
-  //   return () => { alive = false; };
-  // }, []);
-
-  // Initial load from API when enabled
+  // Initial load from API
   useEffect(() => {
-    if (!USE_API) return;
     let alive = true;
     (async () => {
       try {
@@ -316,7 +244,6 @@ function RequestsPage() {
             : [];
 
         const normalized = list.map(normalizeConversation).filter(Boolean);
-        console.log("listConversations result:", convsRaw);
 
         setState((s) => ({
           ...s,
@@ -338,7 +265,6 @@ function RequestsPage() {
 
   // Keep a receiverId -> conversationId map for other parts of the app (e.g., Map)
   useEffect(() => {
-    if (!USE_API) return;
     const map = {};
     state.conversations.forEach((c) => {
       const otherId = getOtherUserId(c);
