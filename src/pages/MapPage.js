@@ -156,7 +156,8 @@ function MapPage() {
     (async () => {
       try {
         const id = toast.add({ message: "Loading profile…", duration: 0 });
-        const p = await getProfile(); //tood: check whether it loads my profile or other users'
+        const res = await getProfile();
+        const p = res?.data || res; // axios response: unwrap data
         if (!alive || !p) return;
         profileCacheRef.current = {
           id: p.id || p.Id || p.userId || "",
