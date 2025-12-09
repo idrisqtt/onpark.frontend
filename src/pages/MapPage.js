@@ -210,7 +210,7 @@ function MapPage() {
           try {
             await refreshMySpotFromApi(gmaps, map);
           } catch (err) {
-            toast.add({ message: "Failed to load spots", type: "error" });
+            toast.add({ message: "Failed to load spots(my)", type: "error" });
           } finally {
             toast.remove(tid);
           }
@@ -242,7 +242,7 @@ function MapPage() {
               markersRef.current.push({ marker, info });
             });
           } catch {
-            toast.add({ message: "Failed to load spots", type: "error" });
+            toast.add({ message: "Failed to load spots(others)", type: "error" });
           }
         })();
       })
@@ -451,7 +451,7 @@ function MapPage() {
     } finally {
       toast.remove(tid);
     }
-    
+
     setShowInviteModal(false);
     pendingSpotRef.current = null;
   }, [inviteText, STATUS]);
