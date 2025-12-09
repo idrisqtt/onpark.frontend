@@ -451,7 +451,7 @@ function MapPage() {
     } finally {
       toast.remove(tid);
     }
-
+    
     setShowInviteModal(false);
     pendingSpotRef.current = null;
   }, [inviteText, STATUS]);
