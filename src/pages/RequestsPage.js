@@ -55,7 +55,7 @@ function load() {
           : [],
       };
     }
-  } catch {}
+  } catch {},
   const seeded = seedData();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
@@ -273,22 +273,66 @@ function RequestsPage() {
   };
 
   // Initial load from API when enabled
+  // useEffect(() => {
+  //   if (!USE_API) return;
+  //   let alive = true;
+  //   (async () => {
+  //     try {
+  //       const tid = toast.add({ message: "Loading conversations…", duration: 0 });
+  //       const convs = await api.listConversations();
+  //       if (!alive || !convs) return;
+  //       const normalized = Array.isArray(convs) ? convs.map(normalizeConversation).filter(Boolean) : [];
+  //       setState((s) => ({ ...s, conversations: normalized, selectedId: normalized[0]?.id || s.selectedId }));
+  //       toast.remove(tid);
+  //     } catch {
+  //       toast.add({ message: "Failed to load conversations", type: "error" });
+  //     }
+  //   })();
+  //   return () => { alive = false; };
+  // }, []);
+
+  // Initial load from API when enabled
   useEffect(() => {
     if (!USE_API) return;
     let alive = true;
     (async () => {
       try {
         const tid = toast.add({ message: "Loading conversations…", duration: 0 });
-        const convs = await api.listConversations();
-        if (!alive || !convs) return;
-        const normalized = Array.isArray(convs) ? convs.map(normalizeConversation).filter(Boolean) : [];
-        setState((s) => ({ ...s, conversations: normalized, selectedId: normalized[0]?.id || s.selectedId }));
+        const convsRaw = await api.listConversations();
+
+        if (!alive || !convsRaw) return;
+
+        // 👇 Try common shapes
+        const list =
+          Array.isArray(convsRaw)
+            ? convsRaw
+            : Array.isArray(convsRaw.conversations)
+            ? convsRaw.conversations
+            : Array.isArray(convsRaw.data)
+            ? convsRaw.data
+            : Array.isArray(convsRaw.items)
+            ? convsRaw.items
+            : [];
+
+        const normalized = list.map(normalizeConversation).filter(Boolean);
+        console.log("listConversations result:", convsRaw);
+
+        setState((s) => ({
+          ...s,
+          conversations: normalized,
+          selectedId: normalized[0]?.id || s.selectedId,
+        }));
+
         toast.remove(tid);
-      } catch {
+        
+      } catch (err) {
+        console.error("Failed to load conversations", err);
         toast.add({ message: "Failed to load conversations", type: "error" });
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // Keep a receiverId -> conversationId map for other parts of the app (e.g., Map)

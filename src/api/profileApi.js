@@ -10,5 +10,8 @@ export function updateProfile(payload) {
 
 // Fetch another user's profile by id
 export function getProfileById(userId) {
-  return client.get(`/profile/${encodeURIComponent(userId)}`);
+  if (!userId) {
+    return Promise.reject(new Error("userId is required to fetch profile"));
+  }
+  return client.get(`/profiles/${encodeURIComponent(userId)}`);
 }
