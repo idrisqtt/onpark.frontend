@@ -219,7 +219,8 @@ function MapPage() {
         // Also display other users' spots from API
         (async () => {
           try {
-            const list = await getSpots();
+            const res = await getSpots();
+            const list = Array.isArray(res?.data) ? res.data : [];
             list.filter((s) => s.userId !== (profileCacheRef.current.id || "me")).forEach((spot) => {
               const def = STATUS.find((st) => st.key === spot.status) || STATUS[0];
               const marker = new gmaps.Marker({ position: spot.position, map, title: statusLabel(def.key) });
