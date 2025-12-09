@@ -55,7 +55,7 @@ function load() {
           : [],
       };
     }
-  } catch {},
+  } catch {}
   const seeded = seedData();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
