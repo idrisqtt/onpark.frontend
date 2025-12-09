@@ -6,6 +6,7 @@ import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
 import { getProfileById } from "../api/profileApi";
+import { listConversations } from "../api/conversationApi";
 import { useAuth } from "../state/authProvider";
 import api from "../services/api/client";
 
@@ -298,7 +299,7 @@ function RequestsPage() {
     (async () => {
       try {
         const tid = toast.add({ message: "Loading conversations…", duration: 0 });
-        const convsRaw = await api.listConversations();
+        const convsRaw = await listConversations();
 
         if (!alive || !convsRaw) return;
 
