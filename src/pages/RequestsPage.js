@@ -70,12 +70,11 @@ function RequestsPage() {
     return conv.receiverId || conv.senderId || "";
   };
   const photoFor = (conv) => {
-    const id = getOtherUserId(conv) || conv.receiverId || conv.id;
+    const id = getOtherUserId(conv) || conv?.receiverId || conv?.id;
     const cached = id ? profileCache[id] : null;
     if (cached?.photoUrl || cached?.photo) return cached.photoUrl || cached.photo;
     return `https://i.pravatar.cc/64?u=${encodeURIComponent(String(id))}`;
   };
-  const selectedPhoto = selectedProfile?.photoUrl || selectedProfile?.photo || photoFor(selected || {});
   const goProfile = (conv) => {
     const userId = getOtherUserId(conv) || conv.receiverId || conv.id;
     navigate(`/profile?user=${encodeURIComponent(userId)}&from=messages`);
@@ -86,6 +85,7 @@ function RequestsPage() {
     () => conversations.find((c) => c.id === state.selectedId) || conversations[0],
     [conversations, state.selectedId]
   );
+  const selectedPhoto = selectedProfile?.photoUrl || selectedProfile?.photo || (selected ? photoFor(selected) : "");
 
   // Fetch other participant profile when selection changes
   useEffect(() => {
