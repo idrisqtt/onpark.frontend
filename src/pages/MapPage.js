@@ -228,7 +228,17 @@ function MapPage() {
               marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
               const avatarSrc = spot.photoUrl || spot.photo || `https://i.pravatar.cc/64?u=${encodeURIComponent(String(spot.userId || spot.id || "user"))}`;
               const content = `
-                <div style=\"min-width:220px; line-height:1.3; display:flex; gap:10px; align-items:flex-start\">\n                  <img id=\"avatar-${spot.id}\" src=\"${avatarSrc}\" alt=\"${spot.userName || "User"}\" style=\"width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(0,0,0,0.1);cursor:pointer\" />\n                  <div style=\"flex:1; min-width:0\">\n                    <div style=\"display:flex; justify-content:space-between; gap:8px; align-items:center\">\n                      <strong>${def.icon} ${statusLabel(def.key)}</strong>\n                      <a id=\"profile-${spot.id}\" href=\"/profile?user=${encodeURIComponent(spot.userId || spot.id || \"\")}&from=messages\" style=\"font-size:12px; color:#0ea5e9; text-decoration:none\">${L.messages.viewProfile}</a>\n                    </div>\n                    ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                    <button id=\"send-${spot.id}\" style=\"margin-top:8px\">${L.map.sendRequest}</button>\n                  </div>\n                </div>
+                <div style="min-width:220px; line-height:1.3; display:flex; gap:10px; align-items:flex-start">
+                  <img id="avatar-${spot.id}" src="${avatarSrc}" alt="${spot.userName || "User"}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(0,0,0,0.1);cursor:pointer" />
+                  <div style="flex:1; min-width:0">
+                    <div style="display:flex; justify-content:space-between; gap:8px; align-items:center">
+                      <strong>${def.icon} ${statusLabel(def.key)}</strong>
+                      <a id="profile-${spot.id}" href="/profile?user=${encodeURIComponent(spot.userId || spot.id || "")}&from=messages" style="font-size:12px; color:#0ea5e9; text-decoration:none">${L.messages.viewProfile}</a>
+                    </div>
+                    ${spot.message ? `<div style="margin-top:4px; color:#5f6368; word-break:break-word;">${spot.message}</div>` : ""}
+                    <button id="send-${spot.id}" style="margin-top:8px">${L.map.sendRequest}</button>
+                  </div>
+                </div>
               `;
               const info = new gmaps.InfoWindow({ content });
               marker.addListener("click", () => info.open({ anchor: marker, map }));
