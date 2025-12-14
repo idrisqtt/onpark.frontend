@@ -156,9 +156,10 @@ function ProfilePage() {
   return (
     <div style={{ padding: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+        {/* TODO: why there is a condition from == messages */}
         {from === "messages" && (
           <button type="button" onClick={() => navigate(-1)} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #ddd", background: "#f8f9fa" }}>
-            ← Back to Messages
+            ← Back
           </button>
         )}
         <h2 style={{ margin: 0 }}>Profile</h2>
@@ -191,7 +192,7 @@ function ProfilePage() {
           />
         </div>
 
-        <div>
+        {/* <div>
           <label>Last name</label>
           <br />
           <input
@@ -199,7 +200,7 @@ function ProfilePage() {
             onChange={(e) => setLastName(e.target.value)}
             readOnly={readOnly}
           />
-        </div>
+        </div> */}
 
         <div>
           <label>Age</label>
