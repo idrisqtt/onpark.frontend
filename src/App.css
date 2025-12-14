@@ -1,11 +1,11 @@
 html, body, #root { height: 100%; }
 
 .app {
-  /* Use dynamic viewport so bottom bar moves with the keyboard on mobile */
+  /* Grid layout so content and bottom nav each own their space; no padding hacks needed */
   min-height: 100dvh;
   height: 100%;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 1fr auto;
   background: #fff;
 }
 
@@ -18,17 +18,11 @@ html, body, #root { height: 100%; }
 }
 
 .content {
-  flex: 1;
   position: relative;
   min-height: 0;
-  padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); /* leave room for the bottom bar so content isn't obscured */
   box-sizing: border-box;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-}
-
-.content.nav-hidden {
-  padding-bottom: 16px; /* collapse extra space when nav is hidden */
 }
 
 .bottom-menu {
@@ -45,15 +39,7 @@ html, body, #root { height: 100%; }
 }
 
 .bottom-menu.hidden {
-  transform: translateY(120%);
-  opacity: 0;
-  pointer-events: none;
-  height: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  gap: 0;
-  overflow: hidden;
+  display: none;
 }
 
 .bottom-menu .grabber-container {
