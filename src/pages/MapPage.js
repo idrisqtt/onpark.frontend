@@ -155,9 +155,10 @@ function MapPage() {
   }, []);
   React.useEffect(() => {
     let alive = true;
+    const toastRef = { id: null };
     (async () => {
       try {
-        const id = toast.add({ message: "Loading profile…", duration: 0 });
+        toastRef.id = toast.add({ message: "Loading profile…", duration: 0 });
         const res = await getProfile();
         const p = res?.data || res; // axios response: unwrap data
         if (!alive || !p) return;
@@ -169,9 +170,14 @@ function MapPage() {
         };
       } catch {
         toast.add({ message: "Failed to load profile", type: "error" });
+      } finally {
+        if (toastRef.id) toast.remove(toastRef.id);
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+      if (toastRef.id) toast.remove(toastRef.id);
+    };
   }, []);
   const L = getStrings(lang);
   const statusLabel = (key) => (L.status[key] || key);

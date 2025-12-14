@@ -223,9 +223,10 @@ function RequestsPage() {
   // Initial load from API
   useEffect(() => {
     let alive = true;
+    const toastRef = { id: null };
     (async () => {
       try {
-        const tid = toast.add({ message: "Loading conversations…", duration: 0 });
+        toastRef.id = toast.add({ message: "Loading conversations…", duration: 0 });
         const convsRaw = await listConversations();
 
         if (!alive || !convsRaw) return;
@@ -250,15 +251,17 @@ function RequestsPage() {
           selectedId: normalized[0]?.id || s.selectedId,
         }));
 
-        toast.remove(tid);
-        
+        if (toastRef.id) toast.remove(toastRef.id);
       } catch (err) {
         console.error("Failed to load conversations", err);
         toast.add({ message: "Failed to load conversations", type: "error" });
+      } finally {
+        if (toastRef.id) toast.remove(toastRef.id);
       }
     })();
     return () => {
       alive = false;
+      if (toastRef.id) toast.remove(toastRef.id);
     };
   }, []);
 
