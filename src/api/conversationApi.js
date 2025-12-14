@@ -6,7 +6,7 @@ import client from "./client";
  * (id, senderId, receiverId, createdAt, senderStatus, receiverStatus, unread, isNew, messages[]).
  */
 export async function listConversations() {
-  const res = await client.get("/conversations");
+  const res = await client.get("/conversations/mine");
   return res.data || [];
 }
 

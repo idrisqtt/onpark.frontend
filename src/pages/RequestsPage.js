@@ -73,10 +73,9 @@ function RequestsPage() {
     const id = getOtherUserId(conv) || conv.receiverId || conv.id;
     const cached = id ? profileCache[id] : null;
     if (cached?.photoUrl || cached?.photo) return cached.photoUrl || cached.photo;
-    if (selectedProfile?.photoUrl || selectedProfile?.photo) return selectedProfile.photoUrl || selectedProfile.photo;
-    
     return `https://i.pravatar.cc/64?u=${encodeURIComponent(String(id))}`;
   };
+  const selectedPhoto = selectedProfile?.photoUrl || selectedProfile?.photo || photoFor(selected || {});
   const goProfile = (conv) => {
     const userId = getOtherUserId(conv) || conv.receiverId || conv.id;
     navigate(`/profile?user=${encodeURIComponent(userId)}&from=messages`);
@@ -307,7 +306,7 @@ function RequestsPage() {
         <div className="chat">
       <div className="chat-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Avatar src={photoFor(selected)} alt={selected.name} title={L.messages.viewProfile} onClick={() => goProfile(selected)} />
+          <Avatar src={selectedPhoto} alt={selected.name} title={L.messages.viewProfile} onClick={() => goProfile(selected)} />
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span>{selectedProfile?.name || selected.name}</span>
             {selectedProfile?.username && <span style={{ color: "#666", fontSize: 12 }}>@{selectedProfile.username}</span>}
