@@ -226,12 +226,20 @@ function MapPage() {
               const marker = new gmaps.Marker({ position: spot.position, map, title: statusLabel(def.key) });
               // Gender unknown → anon border
               marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
+              const avatarSrc = spot.photoUrl || spot.photo || `https://i.pravatar.cc/64?u=${encodeURIComponent(String(spot.userId || spot.id || "user"))}`;
               const content = `
-                <div style=\"min-width:200px; line-height:1.3\">\n                  <div><strong>${def.icon} ${statusLabel(def.key)}</strong></div>\n                  ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                  <button id=\"send-${spot.id}\" style=\"margin-top:8px\">${L.map.sendRequest}</button>\n                </div>
+                <div style=\"min-width:220px; line-height:1.3; display:flex; gap:10px; align-items:flex-start\">\n                  <img id=\"avatar-${spot.id}\" src=\"${avatarSrc}\" alt=\"${spot.userName || "User"}\" style=\"width:32px;height:32px;border-radius:50%;object-fit:cover;border:1px solid rgba(0,0,0,0.1);cursor:pointer\" />\n                  <div style=\"flex:1; min-width:0\">\n                    <div style=\"display:flex; justify-content:space-between; gap:8px; align-items:center\">\n                      <strong>${def.icon} ${statusLabel(def.key)}</strong>\n                      <a id=\"profile-${spot.id}\" href=\"/profile?user=${encodeURIComponent(spot.userId || spot.id || \"\")}&from=messages\" style=\"font-size:12px; color:#0ea5e9; text-decoration:none\">${L.messages.viewProfile}</a>\n                    </div>\n                    ${spot.message ? `<div style=\\\"margin-top:4px; color:#5f6368; word-break:break-word;\\\">${spot.message}</div>` : ""}\n                    <button id=\"send-${spot.id}\" style=\"margin-top:8px\">${L.map.sendRequest}</button>\n                  </div>\n                </div>
               `;
               const info = new gmaps.InfoWindow({ content });
               marker.addListener("click", () => info.open({ anchor: marker, map }));
               gmaps.event.addListener(info, "domready", () => {
+                const avatar = document.getElementById(`avatar-${spot.id}`);
+                if (avatar) avatar.onclick = () => { window.location.href = `/profile?user=${encodeURIComponent(spot.userId || spot.id || "")}&from=messages`; };
+                const profileLink = document.getElementById(`profile-${spot.id}`);
+                if (profileLink) profileLink.onclick = (e) => {
+                  e.preventDefault();
+                  window.location.href = `/profile?user=${encodeURIComponent(spot.userId || spot.id || "")}&from=messages`;
+                };
                 const btn = document.getElementById(`send-${spot.id}`);
                 if (btn) btn.onclick = () => sendRequestToUser({
                   id: spot.userId,
