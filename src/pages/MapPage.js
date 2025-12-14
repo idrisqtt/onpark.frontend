@@ -7,7 +7,7 @@ import Modal from "../components/ui/Modal";
 import api from "../services/api/client";
 import { getSpots, createSpot } from "../api/spotApi";
 import { sendMessage } from "../api/conversationApi";
-import { getProfile } from "../api/profileApi";
+import { getProfile, getProfileById } from "../api/profileApi";
 import { useToast } from "../app/providers/toast/ToastProvider";
 import spotPopupHtml from "../components/ui/SpotPopup";
 
@@ -36,6 +36,7 @@ function MapPage() {
   const [inviteText, setInviteText] = React.useState("");
   const pendingSpotRef = React.useRef(null); // { pos, statusKey }
   const profileCacheRef = React.useRef({ gender: "anon", photo: "" });
+  const otherProfilesRef = React.useRef({}); // userId -> profile
   const GENDER_COLORS = { male: "#1a73e8", female: "#e91e63", anon: "#f4b400" };
   const toast = useToast();
 
@@ -227,8 +228,9 @@ function MapPage() {
               const marker = new gmaps.Marker({ position: spot.position, map, title: statusLabel(def.key) });
               // Gender unknown → anon border
               marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
+              const cachedProfile = otherProfilesRef.current[spot.userId];
               const content = spotPopupHtml({
-                spot: { ...spot, statusIcon: def.icon },
+                spot: { ...spot, statusIcon: def.icon, photo: cachedProfile?.photo || spot.photo, photoUrl: cachedProfile?.photo || spot.photoUrl },
                 statusLabel,
                 sendButtonId: `send-${spot.id}`,
                 avatarId: `avatar-${spot.id}`,
@@ -245,6 +247,21 @@ function MapPage() {
                   e.preventDefault();
                   window.location.href = `/profile?user=${encodeURIComponent(spot.userId || spot.id || "")}&from=messages`;
                 };
+                if (!cachedProfile && spot.userId) {
+                  (async () => {
+                    try {
+                      const res = await getProfileById(spot.userId);
+                      const prof = res?.data || null;
+                      if (prof) {
+                        otherProfilesRef.current[spot.userId] = prof;
+                        const img = document.getElementById(`avatar-${spot.id}`);
+                        if (img && (prof.photo || prof.photoUrl)) {
+                          img.src = prof.photoUrl || prof.photo;
+                        }
+                      }
+                    } catch {}
+                  })();
+                }
                 const btn = document.getElementById(`send-${spot.id}`);
                 if (btn) btn.onclick = () => sendRequestToUser({
                   id: spot.userId,
