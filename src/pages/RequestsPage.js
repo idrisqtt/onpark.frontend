@@ -148,7 +148,7 @@ function RequestsPage() {
   const send = async () => {
     const text = input.trim();
     if (!text || !selected) return;
-    const msg = { id: String(Math.random()).slice(2), from: "me", text, ts: Date.now() };
+    const msg = { id: String(Math.random()).slice(2), from: String(currentUserId), text, ts: Date.now() };
     try {
       const tid = toast.add({ message: "Sending…", duration: 0 });
       const res = await sendMessage(selected.id || selected.receiverId, text);
@@ -159,7 +159,7 @@ function RequestsPage() {
       setState((s) => {
         let conversations = [...s.conversations];
         if (convPayload) {
-          const hasMsg = (convPayload.messages || []).some((m) => m.text === text && m.from === "me");
+          const hasMsg = (convPayload.messages || []).some((m) => m.text === text && m.from === String(currentUserId));
           const mergedMessages = hasMsg ? convPayload.messages : [...(convPayload.messages || []), msg];
           const updated = { ...convPayload, messages: mergedMessages, isNew: false, unread: convPayload.unread || 0 };
           const idx = conversations.findIndex((c) => c.id === updated.id);
