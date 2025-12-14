@@ -24,7 +24,7 @@ function normalizeConversation(c) {
     isNew: Boolean(c.isNew || c.is_new || false),
     messages: messages.map((m) => ({
       id: String(m.id || Math.random().toString(36).slice(2)),
-      from: m.from === "me" || m.from === "them" || m.from === "system" ? m.from : "them",
+      from: String(m.from || ""),
       text: String(m.text || ""),
       ts: Number(m.ts || m.timestamp || Date.now()),
       isRequest: Boolean(m.isRequest || m.is_request || false),
@@ -319,7 +319,7 @@ function RequestsPage() {
       </div>
           <div className="messages" id="scrollable" ref={scrollRef}>
             {selected.messages.map((m) => {
-              const isMine = m.from === currentUserId || m.from === "me";
+              const isMine = String(m.from) === String(currentUserId);
               const bubbleClass = `bubble ${m.from === "system" ? "system" : isMine ? "me" : "them"}${m.isRequest ? " request" : ""}`;
               return (
                 <div
