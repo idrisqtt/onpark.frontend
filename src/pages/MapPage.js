@@ -94,7 +94,7 @@ function MapPage() {
         mySpotMarkerRef.current.setTitle(statusDef ? statusLabel(statusDef.key) : "Spot");
         mySpotMarkerRef.current.setMap(map);
       }
-      const mePhoto = profileCacheRef.current.photo || "";
+      const mePhoto = profileCacheRef.current.photoUrl || profileCacheRef.current.photo || "";
       const fallback = "https://i.pravatar.cc/64?u=self";
       const msg = mine.message ? String(mine.message) : "";
       const content = `
@@ -164,7 +164,8 @@ function MapPage() {
         profileCacheRef.current = {
           id: p.id || p.Id || p.userId || "",
           gender: p.gender || "anon",
-          photo: p.photo || "",
+          photo: p.photoUrl || p.photo || "",
+          photoUrl: p.photoUrl || p.photo || "",
         };
       } catch {
         toast.add({ message: "Failed to load profile", type: "error" });
