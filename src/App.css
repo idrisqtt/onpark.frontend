@@ -122,9 +122,9 @@ html, body, #root { height: 100%; }
 }
 
 /* Messages page */
-.messages-page { display:flex; gap: 0; height: 100%; min-height: 0; }
-.conv-panel { width: 280px; border-right: 1px solid #eee; min-width: 220px; }
-.conv-list { display:flex; flex-direction: column; overflow:auto; padding: 10px 8px; gap: 8px; height: 100%; }
+.messages-page { display:flex; gap: 12px; height: 100%; min-height: 0; background:#f5f7fa; padding:12px; box-sizing:border-box; }
+.conv-panel { width: 280px; min-width: 220px; background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 6px 18px rgba(0,0,0,0.04); overflow:hidden; }
+.conv-list { display:flex; flex-direction: column; overflow:auto; padding: 10px 8px; gap: 8px; height: 100%; background:#fff; }
 .conv-item { width: 100%; background:#fafafa; border:1px solid #eee; border-radius:12px; padding: 8px 10px; text-align:left; position:relative; }
 .conv-item.active { border-color:#0ea5e9; background:#f0f9ff; }
 .conv-item .conv-row { display:flex; justify-content:space-between; gap:8px; }
@@ -134,7 +134,7 @@ html, body, #root { height: 100%; }
 .conv-item .badge { position:absolute; top:-6px; right:-6px; background:#ef4444; color:#fff; font-size:10px; padding:2px 6px; border-radius:999px; }
 .conv-item .badge.new { background:#22c55e; }
 
-.chat { display:flex; flex-direction: column; min-height: 0; flex:1; }
+.chat { display:flex; flex-direction: column; min-height: 0; flex:1; background:#fff; border:1px solid #e5e7eb; border-radius:12px; box-shadow:0 6px 18px rgba(0,0,0,0.04); overflow:hidden; }
 .chat-header { padding: 10px 12px; border-bottom:1px solid #eee; font-weight:600; }
 .messages { flex:1; overflow:auto; padding: 12px; display:flex; flex-direction: column; gap: 8px; background:#fff; }
 .messages { align-items: stretch; }
@@ -151,6 +151,7 @@ html, body, #root { height: 100%; }
 .composer button { padding:10px 14px; border-radius: 12px; border:1px solid #0ea5e9; background:#0ea5e9; color:#fff; font-weight:600; }
 
 @media (max-width: 720px) {
-  .messages-page { flex-direction: column; }
+  .messages-page { flex-direction: column; gap:8px; padding:8px; }
   .conv-panel { width: 100%; border-right: 0; border-bottom: 1px solid #eee; }
+  .chat { margin-left: 0; }
 }
