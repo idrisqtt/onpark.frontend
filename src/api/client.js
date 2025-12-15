@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const client = axios.create({
-  baseURL: "onpark-api.azurewebsites.net", // "https://b9980aa8e066.ngrok-free.app", // || process.env.REACT_APP_API_URL ,
+  baseURL: "https://onpark-api.azurewebsites.net", // "https://b9980aa8e066.ngrok-free.app", // || process.env.REACT_APP_API_URL ,
 });
 
 client.interceptors.request.use((config) => {
