@@ -182,7 +182,7 @@ function ProfilePage() {
           />
         </div>
 
-        <div>
+        {/* <div>
           <label>First name</label>
           <br />
           <input
@@ -190,7 +190,7 @@ function ProfilePage() {
             onChange={(e) => setFirstName(e.target.value)}
             readOnly={readOnly}
           />
-        </div>
+        </div> */}
 
         {/* <div>
           <label>Last name</label>
