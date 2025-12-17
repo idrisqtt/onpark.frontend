@@ -152,9 +152,26 @@ function ProfilePage() {
 
   const username = activeProfile?.Username || activeProfile?.username;
   const readOnly = viewingOther;
+  const photoUrl = activeProfile?.photoUrl || activeProfile?.photo || "";
 
   return (
     <div style={{ padding: 16 }}>
+      {photoUrl && (
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
+          <img
+            src={photoUrl}
+            alt={activeProfile?.name || "Profile photo"}
+            style={{
+              width: 120,
+              height: 120,
+              borderRadius: "50%",
+              objectFit: "cover",
+              border: "2px solid #e5e7eb",
+              boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+            }}
+          />
+        </div>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
         {/* TODO: why there is a condition from == messages */}
         {from === "messages" && (
