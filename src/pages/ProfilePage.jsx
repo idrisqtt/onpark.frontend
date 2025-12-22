@@ -76,6 +76,16 @@ function ProfilePage() {
   const [message, setMessage] = useState("");
   const [otherProfile, setOtherProfile] = useState(null);
 
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    const previous = meta.getAttribute("content");
+    meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
+    return () => {
+      if (previous) meta.setAttribute("content", previous);
+    };
+  }, []);
+
   // Fetch profile when page mounts so navigating to Profile triggers backend call
   useEffect(() => {
     let cancelled = false;

@@ -53,6 +53,15 @@ function RequestsPage() {
   const L = getStrings(lang);
   const profileLoadingRef = useRef(new Set());
   useEffect(() => {
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    const previous = meta.getAttribute("content");
+    meta.setAttribute("content", "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no");
+    return () => {
+      if (previous) meta.setAttribute("content", previous);
+    };
+  }, []);
+  useEffect(() => {
     const onChange = () => setLang(getLang());
     window.addEventListener("storage", onChange);
     window.addEventListener("i18n:change", onChange);

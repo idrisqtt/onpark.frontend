@@ -50,6 +50,15 @@ function MapPage() {
   const otherProfilesRef = React.useRef({}); // userId -> profile
   const GENDER_COLORS = { male: "#1a73e8", female: "#e91e63", anon: "#f4b400" };
   const toast = useToast();
+  React.useEffect(() => {
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    const previous = meta.getAttribute("content");
+    meta.setAttribute("content", "width=device-width, initial-scale=1, user-scalable=yes");
+    return () => {
+      if (previous) meta.setAttribute("content", previous);
+    };
+  }, []);
 
   const sendRequestToUser = async (target) => {
     const name = target.name || "User";
