@@ -18,6 +18,17 @@ const STATUS = [
   { key: "travel", label: "Travel", color: "#f4b400", icon: "✈️" },
   { key: "away", label: "Away", color: "#9aa0a6", icon: "🚫" },
 ];
+const ALMATY_CENTER = { lat: 43.238949, lng: 76.889709 };
+const ALMATY_ZOOM = 12;
+const getProfileDisplayName = (profile) => {
+  if (!profile) return "";
+  const nameParts = [profile.FirstName || profile.firstName, profile.LastName || profile.lastName].filter(Boolean).join(" ");
+  return profile.Name || profile.name || nameParts || "";
+};
+const getProfileDisplayAge = (profile) => {
+  if (!profile) return "";
+  return profile.Age || profile.age || "";
+};
 
 function MapPage() {
   const mapRef = React.useRef(null);
@@ -203,10 +214,10 @@ function MapPage() {
       .then((gmaps) => {
         if (cancelled || !mapRef.current) return;
         // Init map
-        const center = { lat: 51.505, lng: -0.09 };
+        const center = ALMATY_CENTER;
         const map = new gmaps.Map(mapRef.current, {
           center,
-          zoom: 13,
+          zoom: ALMATY_ZOOM,
           disableDefaultUI: true,
         });
         mapInstanceRef.current = map;
@@ -236,8 +247,17 @@ function MapPage() {
               // Gender unknown → anon border
               marker.setIcon(makeMarkerIcon(gmaps, { emoji: def.icon, borderColor: GENDER_COLORS.anon }));
               const cachedProfile = otherProfilesRef.current[spot.userId];
+              const cachedName = getProfileDisplayName(cachedProfile);
+              const cachedAge = getProfileDisplayAge(cachedProfile);
               const content = spotPopupHtml({
-                spot: { ...spot, statusIcon: def.icon, photo: cachedProfile?.photo || spot.photo, photoUrl: cachedProfile?.photo || spot.photoUrl },
+                spot: {
+                  ...spot,
+                  statusIcon: def.icon,
+                  photo: cachedProfile?.photo || spot.photo,
+                  photoUrl: cachedProfile?.photo || spot.photoUrl,
+                  name: cachedName || spot.name || spot.userName,
+                  age: cachedAge || spot.age,
+                },
                 statusLabel,
                 sendButtonId: `send-${spot.id}`,
                 avatarId: `avatar-${spot.id}`,
@@ -245,8 +265,7 @@ function MapPage() {
                 strings: L,
               });
               const info = new gmaps.InfoWindow({ content });
-              marker.addListener("click", () => info.open({ anchor: marker, map }));
-              gmaps.event.addListener(info, "domready", () => {
+              const bindPopupHandlers = () => {
                 const avatar = document.getElementById(`avatar-${spot.id}`);
                 if (avatar) avatar.onclick = () => { window.location.href = `/profile?user=${encodeURIComponent(spot.userId || spot.id || "")}&from=messages`; };
                 const profileLink = document.getElementById(`profile-${spot.id}`);
@@ -254,21 +273,6 @@ function MapPage() {
                   e.preventDefault();
                   window.location.href = `/profile?user=${encodeURIComponent(spot.userId || spot.id || "")}&from=messages`;
                 };
-                if (!cachedProfile && spot.userId) {
-                  (async () => {
-                    try {
-                      const res = await getProfileById(spot.userId);
-                      const prof = res?.data || null;
-                      if (prof) {
-                        otherProfilesRef.current[spot.userId] = prof;
-                        const img = document.getElementById(`avatar-${spot.id}`);
-                        if (img && (prof.photo || prof.photoUrl)) {
-                          img.src = prof.photoUrl || prof.photo;
-                        }
-                      }
-                    } catch {}
-                  })();
-                }
                 const btn = document.getElementById(`send-${spot.id}`);
                 if (btn) btn.onclick = () => sendRequestToUser({
                   id: spot.userId,
@@ -276,6 +280,38 @@ function MapPage() {
                   status: def ? statusLabel(def.key) : "",
                   message: spot.message || "",
                 });
+              };
+              marker.addListener("click", () => info.open({ anchor: marker, map }));
+              gmaps.event.addListener(info, "domready", () => {
+                bindPopupHandlers();
+                if (!cachedProfile && spot.userId) {
+                  (async () => {
+                    try {
+                      const res = await getProfileById(spot.userId);
+                      const prof = res?.data || null;
+                      if (prof) {
+                        otherProfilesRef.current[spot.userId] = prof;
+                        const updatedContent = spotPopupHtml({
+                          spot: {
+                            ...spot,
+                            statusIcon: def.icon,
+                            photo: prof.photo || spot.photo,
+                            photoUrl: prof.photoUrl || prof.photo || spot.photoUrl,
+                            name: getProfileDisplayName(prof) || spot.name || spot.userName,
+                            age: getProfileDisplayAge(prof) || spot.age,
+                          },
+                          statusLabel,
+                          sendButtonId: `send-${spot.id}`,
+                          avatarId: `avatar-${spot.id}`,
+                          profileLinkId: `profile-${spot.id}`,
+                          strings: L,
+                        });
+                        info.setContent(updatedContent);
+                        gmaps.event.addListenerOnce(info, "domready", bindPopupHandlers);
+                      }
+                    } catch {}
+                  })();
+                }
               });
               markersRef.current.push({ marker, info });
             });
@@ -420,7 +456,14 @@ function MapPage() {
 
   // Center map to current location when map is ready (no marker)
   React.useEffect(() => {
-    if (!mapReady || !navigator.geolocation) return;
+    if (!mapReady || !navigator.geolocation) {
+      const map = mapInstanceRef.current;
+      if (map) {
+        map.setCenter(ALMATY_CENTER);
+        if (map.getZoom() < ALMATY_ZOOM) map.setZoom(ALMATY_ZOOM);
+      }
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const map = mapInstanceRef.current;
@@ -429,7 +472,12 @@ function MapPage() {
         map.setCenter(position);
         if (map.getZoom() < 14) map.setZoom(14);
       },
-      () => {},
+      () => {
+        const map = mapInstanceRef.current;
+        if (!map) return;
+        map.setCenter(ALMATY_CENTER);
+        if (map.getZoom() < ALMATY_ZOOM) map.setZoom(ALMATY_ZOOM);
+      },
       { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
   }, [mapReady]);

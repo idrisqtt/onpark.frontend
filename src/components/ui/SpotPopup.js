@@ -2,11 +2,18 @@
 // We keep it as a plain string because Google Maps InfoWindow expects HTML, not React elements.
 export function spotPopupHtml({ spot, statusLabel, sendButtonId, avatarId, profileLinkId, strings }) {
   const avatarSrc = spot.photoUrl || spot.photo || `https://i.pravatar.cc/64?u=${encodeURIComponent(String(spot.userId || spot.id || "user"))}`;
-  const userName = spot.userName || spot.userId || "User";
+  const nameParts = [spot.firstName || spot.FirstName, spot.lastName || spot.LastName].filter(Boolean).join(" ");
+  const userName = spot.name || spot.Name || nameParts || spot.userName || spot.userId || "User";
+  const userAge = spot.age || spot.Age;
   const profileHref = `/profile?user=${encodeURIComponent(spot.userId || spot.id || "")}&from=messages`;
   const messageBlock = spot.message
     ? `<div style="margin-top:4px; color:#5f6368; word-break:break-word;">${spot.message}</div>`
     : "";
+  const identityBlock = `
+    <div style="margin-top:4px; font-size:13px; color:#202124;">
+      <strong>${userName}</strong>${userAge ? ` · ${userAge}` : ""}
+    </div>
+  `;
 
   return `
     <div style="min-width:220px; line-height:1.3; display:flex; gap:10px; align-items:flex-start">
@@ -16,6 +23,7 @@ export function spotPopupHtml({ spot, statusLabel, sendButtonId, avatarId, profi
           <strong>${spot.statusIcon || ""} ${statusLabel(spot.status)}</strong>
           <a id="${profileLinkId}" href="${profileHref}" style="font-size:12px; color:#0ea5e9; text-decoration:none">${strings?.messages?.viewProfile || "View profile"}</a>
         </div>
+        ${identityBlock}
         ${messageBlock}
         <button id="${sendButtonId}" style="margin-top:8px">${strings?.map?.sendRequest || "Send request"}</button>
       </div>

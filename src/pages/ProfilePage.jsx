@@ -150,7 +150,6 @@ function ProfilePage() {
 
   if (!activeProfile) return <div>No profile loaded</div>;
 
-  const username = activeProfile?.Username || activeProfile?.username;
   const readOnly = viewingOther;
   const photoUrl = activeProfile?.photoUrl || activeProfile?.photo || "";
 
@@ -181,12 +180,6 @@ function ProfilePage() {
         )}
         <h2 style={{ margin: 0 }}>Profile</h2>
       </div>
-
-      {username && (
-        <p>
-          <strong>Username:</strong> @{username}
-        </p>
-      )}
 
       <form onSubmit={handleSave} style={{ marginTop: 16 }}>
         <div>
