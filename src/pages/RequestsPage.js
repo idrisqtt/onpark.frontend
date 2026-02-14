@@ -6,7 +6,7 @@ import Avatar from "../components/ui/Avatar";
 import Button from "../components/ui/Button";
 import Badge from "../components/ui/Badge";
 import { getProfileById } from "../api/profileApi";
-import { listConversations, sendMessage } from "../api/conversationApi";
+import { listConversations, sendMessage, acceptRequest as apiAcceptRequest, declineRequest as apiDeclineRequest, markAsRead } from "../api/conversationApi";
 import { useAuth } from "../state/authProvider";
 
 function normalizeConversation(c) {
@@ -120,6 +120,7 @@ function RequestsPage() {
       }
     })();
     return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- getOtherUserId stable
   }, [selected, currentUserId, profileCache]);
 
   // Prefetch profile photos for conversation list
@@ -142,6 +143,7 @@ function RequestsPage() {
         } catch {}
       }
     })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- getOtherUserId stable
   }, [state.conversations, profileCache]);
 
   const openConversation = (id) => {
@@ -152,6 +154,7 @@ function RequestsPage() {
         c.id === id ? { ...c, isNew: false, unread: 0 } : c
       ),
     }));
+    markAsRead(id).then(() => window.dispatchEvent(new CustomEvent("onpark:refresh-messages"))).catch(() => {});
   };
 
   const send = async () => {
@@ -189,44 +192,55 @@ function RequestsPage() {
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.messages?.length]);
 
-  const acceptRequest = (msgId) => {
-    setState((s) => ({
-      ...s,
-      conversations: s.conversations.map((c) => {
-        if (c.id !== selected.id) return c;
-        const messages = c.messages.map((m) =>
-          m.id === msgId ? { ...m, isRequest: false } : m
-        );
-        messages.push({
-          id: String(Math.random()).slice(2),
-          from: "system",
-          text: L.messages.accepted,
-          ts: Date.now(),
-        });
-        return { ...c, isNew: false, unread: 0, messages };
-      }),
-    }));
+  const acceptRequest = async (msgId) => {
+    try {
+      await apiAcceptRequest(selected.id, msgId);
+      setState((s) => ({
+        ...s,
+        conversations: s.conversations.map((c) => {
+          if (c.id !== selected.id) return c;
+          const messages = c.messages.map((m) =>
+            m.id === msgId ? { ...m, isRequest: false } : m
+          );
+          messages.push({
+            id: String(Math.random()).slice(2),
+            from: "system",
+            text: L.messages.accepted,
+            ts: Date.now(),
+          });
+          return { ...c, isNew: false, unread: 0, messages };
+        }),
+      }));
+    } catch {
+      toast.add({ message: "Failed to accept request", type: "error" });
+    }
   };
 
-  const declineRequest = (msgId) => {
-    setState((s) => ({
-      ...s,
-      conversations: s.conversations.map((c) => {
-        if (c.id !== selected.id) return c;
-        const messages = c.messages.map((m) =>
-          m.id === msgId ? { ...m, isRequest: false } : m
-        );
-        messages.push({
-          id: String(Math.random()).slice(2),
-          from: "system",
-          text: L.messages.declined,
-          ts: Date.now(),
-        });
-        return { ...c, isNew: false, unread: 0, messages };
-      }),
-    }));
+  const declineRequest = async (msgId) => {
+    try {
+      await apiDeclineRequest(selected.id, msgId);
+      setState((s) => ({
+        ...s,
+        conversations: s.conversations.map((c) => {
+          if (c.id !== selected.id) return c;
+          const messages = c.messages.map((m) =>
+            m.id === msgId ? { ...m, isRequest: false } : m
+          );
+          messages.push({
+            id: String(Math.random()).slice(2),
+            from: "system",
+            text: L.messages.declined,
+            ts: Date.now(),
+          });
+          return { ...c, isNew: false, unread: 0, messages };
+        }),
+      }));
+    } catch {
+      toast.add({ message: "Failed to decline request", type: "error" });
+    }
   };
 
   // Initial load from API
@@ -263,7 +277,9 @@ function RequestsPage() {
         if (toastRef.id) toast.remove(toastRef.id);
       } catch (err) {
         console.error("Failed to load conversations", err);
-        toast.add({ message: "Failed to load conversations", type: "error" });
+        if (err?.response?.status !== 401) {
+          toast.add({ message: "Failed to load conversations", type: "error" });
+        }
       } finally {
         if (toastRef.id) toast.remove(toastRef.id);
       }
@@ -272,6 +288,7 @@ function RequestsPage() {
       alive = false;
       if (toastRef.id) toast.remove(toastRef.id);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- initial load only
   }, []);
 
   // Keep a receiverId -> conversationId map for other parts of the app (e.g., Map)
@@ -282,6 +299,7 @@ function RequestsPage() {
       if (otherId) map[otherId] = c.id;
     });
     try { localStorage.setItem("onpark_conversation_map", JSON.stringify(map)); } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- getOtherUserId stable
   }, [state.conversations]);
 
   return (

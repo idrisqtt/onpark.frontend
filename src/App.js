@@ -1,20 +1,17 @@
 // src/App.tsx
-import React, { useEffect, useState } from "react";
-import { BrowserRouter as Router, Routes, Route, NavLink, Navigate } from "react-router-dom";
+import React, { useEffect, useState, Suspense, lazy } from "react";
+import { HashRouter as Router, Routes, Route, NavLink, Navigate } from "react-router-dom";
 import "./App.css";
 
-import MapPage from "./pages/MapPage";
-import RequestsPage from "./pages/RequestsPage";
-import ProfilePage from "./pages/ProfilePage.jsx";
-import api from "./services/api/client";
-import { ready as telegramReady, getInitData } from "./services/telegram/init";
+import { listConversations } from "./api/conversationApi";
+import { ready as telegramReady } from "./services/telegram/init";
+import { loadGoogleMaps } from "./services/map/loader";
 import { ToastProvider } from "./app/providers/toast/ToastProvider";
-import { AuthProvider } from "./state/authProvider";
-import { useStore } from "./app/providers/store/StoreProvider";
+import { AuthProvider, useAuth } from "./state/authProvider";
 
-const USE_API = process.env.REACT_APP_USE_API === "1";
-const ENV_USE_API = process.env.REACT_APP_USE_API || "(unset)";
-const ENV_API_BASE = process.env.REACT_APP_API_BASE || "(unset)";
+const MapPage = lazy(() => import("./pages/MapPage"));
+const RequestsPage = lazy(() => import("./pages/RequestsPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage.jsx"));
 
 function App() {
   useEffect(() => {
@@ -36,8 +33,17 @@ export default App;
 
 function AppChrome() {
   const [hideNav, setHideNav] = useState(false);
+  const { isAuthenticated, loading, retryAuth } = useAuth();
+  const inTelegram = typeof window !== "undefined" && Boolean(window.Telegram?.WebApp?.initData);
 
-  // Hide bottom nav when focusing inputs (helps on mobile keyboards)
+  // Preload Google Maps when authenticated (Map tab loads faster)
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadGoogleMaps().catch(() => {});
+    }
+  }, [isAuthenticated]);
+
+  // Hide bottom nav when focusing inputs (must be before any early return)
   useEffect(() => {
     const shouldHide = (el) => {
       if (!el) return false;
@@ -60,37 +66,53 @@ function AppChrome() {
     };
   }, []);
 
-  // const { state, actions } = useStore();
-
-  // useEffect(() => {
-  //   if (!USE_API) return;
-  //   const initData = getInitData() || "";
-  //   if (!initData) return;
-  //   let cancelled = false;
-  //   (async () => {
-  //     try {
-  //       const res = await api.authorizeTelegram(initData);
-  //       if (cancelled || !res) return;
-  //       const token = res.token || api.getAuthToken();
-  //       if (token) api.setAuthToken(token);
-  //       actions.setAuth({ userId: res.userId || res.id || state.auth.userId, isAuthenticated: Boolean(token), token: token || null });
-  //     } catch (err) {
-  //       console.error("Telegram auth failed", err);
-  //     }
-  //   })();
-  //   return () => { cancelled = true; };
-  // }, [actions, state.auth.userId]);
+  // Show login/register screen when not authenticated
+  if (!loading && !isAuthenticated) {
+    return (
+      <div className="app">
+        <main className="content" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center" }}>
+          <h2 style={{ marginBottom: 8 }}>OnPark</h2>
+          <p style={{ color: "#666", marginBottom: 24 }}>
+            {inTelegram ? "Нажмите кнопку ниже, чтобы войти через Telegram." : "Откройте приложение в Telegram, чтобы войти."}
+          </p>
+          {inTelegram ? (
+            <button
+              type="button"
+              onClick={retryAuth}
+              style={{
+                padding: "12px 24px",
+                fontSize: 16,
+                fontWeight: 600,
+                color: "#fff",
+                background: "#0088cc",
+                border: "none",
+                borderRadius: 12,
+                cursor: "pointer",
+              }}
+            >
+              Войти / Регистрация
+            </button>
+          ) : (
+            <p style={{ fontSize: 14, color: "#888" }}>
+              Запустите бота в Telegram и нажмите кнопку меню (или «Open App»).
+            </p>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
-      {/* <header className="header">Hello X 👋 (REACT_APP_USE_API={ENV_USE_API}, REACT_APP_API_BASE={ENV_API_BASE})</header> */}
       <main className={`content${hideNav ? " nav-hidden" : ""}`}>
-        <Routes>
-          <Route path="/" element={<Navigate to="/profile" replace />} />
-          <Route path="/map" element={<MapPage />} />
-          <Route path="/messages" element={<RequestsPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-        </Routes>
+        <Suspense fallback={<div className="route-fallback" aria-hidden>Loading…</div>}>
+          <Routes>
+            <Route path="/" element={<Navigate to="/profile" replace />} />
+            <Route path="/map" element={<MapPage />} />
+            <Route path="/messages" element={<RequestsPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+          </Routes>
+        </Suspense>
       </main>
 
       <nav className={`bottom-menu${hideNav ? " hidden" : ""}`}>
@@ -98,7 +120,14 @@ function AppChrome() {
           <div className="grabber" />
         </div>
         <div className="tabs">
-          <NavLink to="/map" className={({ isActive }) => isActive ? "active" : undefined}>Map</NavLink>
+          <NavLink
+            to="/map"
+            className={({ isActive }) => isActive ? "active" : undefined}
+            onMouseEnter={() => import("./pages/MapPage")}
+            onFocus={() => import("./pages/MapPage")}
+          >
+            Map
+          </NavLink>
           <MessagesTabLink />
           <NavLink to="/profile" className={({ isActive }) => isActive ? "active" : undefined}>Profile</NavLink>
         </div>
@@ -107,24 +136,14 @@ function AppChrome() {
   );
 }
 
-// Small helper to show unread count from localStorage on the Messages tab
+// Small helper to show unread count on the Messages tab
 function MessagesTabLink() {
   const [count, setCount] = React.useState(0);
   React.useEffect(() => {
     const readCount = async () => {
-      if (USE_API) {
-        try {
-          const convs = await api.listConversations();
-          const sum = (convs || []).reduce((acc, c) => acc + (c.unread || 0), 0);
-          setCount(sum);
-          return;
-        } catch {}
-      }
       try {
-        const raw = localStorage.getItem("onpark_messages");
-        if (!raw) return setCount(0);
-        const data = JSON.parse(raw);
-        const sum = (data.conversations || []).reduce((acc, c) => acc + (c.unread || 0), 0);
+        const convs = await listConversations();
+        const sum = (convs || []).reduce((acc, c) => acc + (c.unread || 0), 0);
         setCount(sum);
       } catch {
         setCount(0);
@@ -132,9 +151,12 @@ function MessagesTabLink() {
     };
     readCount();
     const id = setInterval(readCount, 20000);
-    const onStorage = (e) => { if (e.key === "onpark_messages") readCount(); };
-    window.addEventListener("storage", onStorage);
-    return () => { clearInterval(id); window.removeEventListener("storage", onStorage); };
+    const onRefresh = () => readCount();
+    window.addEventListener("onpark:refresh-messages", onRefresh);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("onpark:refresh-messages", onRefresh);
+    };
   }, []);
 
   return (

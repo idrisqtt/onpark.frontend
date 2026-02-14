@@ -4,11 +4,11 @@ import { getLang, getStrings } from "../lib/i18n";
 import { loadGoogleMaps } from "../services/map/loader";
 import Button from "../components/ui/Button";
 import Modal from "../components/ui/Modal";
-import api from "../services/api/client";
 import { getSpots, createSpot } from "../api/spotApi";
 import { sendMessage } from "../api/conversationApi";
 import { getProfile, getProfileById } from "../api/profileApi";
 import { useToast } from "../app/providers/toast/ToastProvider";
+import { useAuth } from "../state/authProvider";
 import spotPopupHtml from "../components/ui/SpotPopup";
 
 // Status toggles (top-right)
@@ -42,6 +42,7 @@ function MapPage() {
   const conversationMapRef = React.useRef({});
   const [locating, setLocating] = React.useState(false);
   const [mapReady, setMapReady] = React.useState(false);
+  const [mapError, setMapError] = React.useState(null);
   const [pickingStatus, setPickingStatus] = React.useState(null); // 'coffee' | 'walk' | 'travel' | null
   const [showInviteModal, setShowInviteModal] = React.useState(false);
   const [inviteText, setInviteText] = React.useState("");
@@ -50,6 +51,37 @@ function MapPage() {
   const otherProfilesRef = React.useRef({}); // userId -> profile
   const GENDER_COLORS = { male: "#1a73e8", female: "#e91e63", anon: "#f4b400" };
   const toast = useToast();
+  const { user: authUser, loading: authLoading } = useAuth();
+
+  // Sync profile from AuthProvider when available; only fetch getProfile when not in Telegram
+  React.useEffect(() => {
+    if (authUser) {
+      profileCacheRef.current = {
+        id: authUser.id || authUser.Id || authUser.userId || "",
+        gender: authUser.gender || "anon",
+        photo: authUser.photoUrl || authUser.photo || "",
+        photoUrl: authUser.photoUrl || authUser.photo || "",
+      };
+      return;
+    }
+    if (!authLoading) {
+      let alive = true;
+      getProfile()
+        .then((res) => {
+          const p = res?.data || res;
+          if (!alive || !p) return;
+          profileCacheRef.current = {
+            id: p.id || p.Id || p.userId || "",
+            gender: p.gender || "anon",
+            photo: p.photoUrl || p.photo || "",
+            photoUrl: p.photoUrl || p.photo || "",
+          };
+        })
+        .catch(() => {});
+      return () => { alive = false; };
+    }
+  }, [authUser, authLoading]);
+
   React.useEffect(() => {
     const meta = document.querySelector('meta[name="viewport"]');
     if (!meta) return;
@@ -84,10 +116,10 @@ function MapPage() {
     return profileCacheRef.current.gender || "anon";
   }
 
-  const refreshMySpotFromApi = React.useCallback(async (gmaps, map) => {
+  const refreshMySpotFromApi = React.useCallback(async (gmaps, map, spotsOverride) => {
     if (!gmaps || !map) return;
     try {
-      const spots = await getSpots();
+      const spots = spotsOverride !== undefined ? spotsOverride : await getSpots();
       const meId = profileCacheRef.current.id || "me";
       const mine = spots.find((s) => String(s.userId) === String(meId));
       if (!mine) {
@@ -122,7 +154,7 @@ function MapPage() {
           <img id="avatar-me" src="${mePhoto || fallback}" alt="You" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
           <div style="line-height:1.3; min-width:0">
             <div><strong>${statusDef ? statusDef.icon + " " + statusLabel(statusDef.key) : "Spot"}</strong></div>
-            ${msg ? `<div style=\"margin-top:4px; color:#5f6368; word-break:break-word;\">${msg}</div>` : ""}
+            ${msg ? `<div style="margin-top:4px; color:#5f6368; word-break:break-word;">${msg}</div>` : ""}
           </div>
         </div>
       `;
@@ -141,6 +173,7 @@ function MapPage() {
     } catch (err) {
       console.warn("Failed to refresh my spot", err);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- L, statusLabel from i18n
   }, [STATUS]);
 
   function makeMarkerIcon(gmaps, { emoji, borderColor, size = 36 }) {
@@ -172,33 +205,9 @@ function MapPage() {
       window.removeEventListener("storage", onChange);
       window.removeEventListener("i18n:change", onChange);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- L.map.viewProfile, statusLabel from i18n
   }, []);
-  React.useEffect(() => {
-    let alive = true;
-    const toastRef = { id: null };
-    (async () => {
-      try {
-        toastRef.id = toast.add({ message: "Loading profile…", duration: 0 });
-        const res = await getProfile();
-        const p = res?.data || res; // axios response: unwrap data
-        if (!alive || !p) return;
-        profileCacheRef.current = {
-          id: p.id || p.Id || p.userId || "",
-          gender: p.gender || "anon",
-          photo: p.photoUrl || p.photo || "",
-          photoUrl: p.photoUrl || p.photo || "",
-        };
-      } catch {
-        toast.add({ message: "Failed to load profile", type: "error" });
-      } finally {
-        if (toastRef.id) toast.remove(toastRef.id);
-      }
-    })();
-    return () => {
-      alive = false;
-      if (toastRef.id) toast.remove(toastRef.id);
-    };
-  }, []);
+
   const L = getStrings(lang);
   const statusLabel = (key) => (L.status[key] || key);
 
@@ -234,23 +243,15 @@ function MapPage() {
 
         markersRef.current = [];
 
-        // Restore my shared spot from API
+        // Single getSpots() then apply my spot + other users' spots
         (async () => {
           const tid = toast.add({ message: "Loading spots…", duration: 200 });
           try {
-            await refreshMySpotFromApi(gmaps, map);
-          } catch (err) {
-            toast.add({ message: "Failed to load spots(my)", type: "error" });
-          } finally {
-            toast.remove(tid);
-          }
-        })();
-
-        // Also display other users' spots from API
-        (async () => {
-          try {
             const list = await getSpots();
-            list.filter((s) => s.userId !== (profileCacheRef.current.id || "me")).forEach((spot) => {
+            const meId = profileCacheRef.current.id || "me";
+            await refreshMySpotFromApi(gmaps, map, list);
+            const others = list.filter((s) => String(s.userId) !== String(meId));
+            others.forEach((spot) => {
               const def = STATUS.find((st) => st.key === spot.status) || STATUS[0];
               const marker = new gmaps.Marker({ position: spot.position, map, title: statusLabel(def.key) });
               // Gender unknown → anon border
@@ -324,14 +325,17 @@ function MapPage() {
               });
               markersRef.current.push({ marker, info });
             });
-          } catch {
-            toast.add({ message: "Failed to load spots(others)", type: "error" });
+          } catch (err) {
+            toast.add({ message: "Failed to load spots", type: "error" });
+          } finally {
+            toast.remove(tid);
           }
         })();
       })
       .catch((e) => {
-        // eslint-disable-next-line no-console
-        console.error("Failed to load Google Maps API", e);
+        if (!cancelled) {
+          setMapError(e?.message || "Google Maps failed to load");
+        }
       });
 
     return () => {
@@ -366,6 +370,7 @@ function MapPage() {
       }
       mapInstanceRef.current = null;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- init once, deps are refs/stable
   }, [loadGoogleMaps]);
 
   const handleLocateMe = React.useCallback(() => {
@@ -405,6 +410,7 @@ function MapPage() {
     if (userAccuracyRef.current) {
       userAccuracyRef.current.setOptions({ strokeColor: activeColor, fillColor: activeColor });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- GENDER_COLORS, getProfileGender stable
   }, [status, activeColor]);
 
   // Enable map click to choose a shared spot when pickingStatus is set
@@ -421,7 +427,6 @@ function MapPage() {
         const latLng = e.latLng;
         const pos = { lat: latLng.lat(), lng: latLng.lng() };
         const def = STATUS.find((s) => s.key === pickingStatus);
-        const color = def ? def.color : "#1a73e8";
 
         if (!mySpotMarkerRef.current) {
           mySpotMarkerRef.current = new gmaps.Marker({
@@ -461,6 +466,7 @@ function MapPage() {
       }
       if (map) map.setOptions({ draggableCursor: null });
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- statusLabel, GENDER_COLORS from i18n/constants
   }, [pickingStatus, STATUS]);
 
   // Center map to current location when map is ready (no marker)
@@ -487,7 +493,7 @@ function MapPage() {
         map.setCenter(ALMATY_CENTER);
         if (map.getZoom() < ALMATY_ZOOM) map.setZoom(ALMATY_ZOOM);
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
     );
   }, [mapReady]);
 
@@ -520,7 +526,7 @@ function MapPage() {
         <img id="avatar-me" src="${mePhoto || fallback}" alt="You" title="${L.map.viewProfile}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;cursor:pointer;flex:0 0 auto;border:1px solid rgba(0,0,0,0.1)" />
         <div style="line-height:1.3; min-width:0">
           <div><strong>${def ? def.icon + " " + statusLabel(def.key) : "Spot"}</strong></div>
-          ${safeMsg ? `<div style=\"margin-top:4px; color:#5f6368; word-break:break-word;\">${safeMsg}</div>` : ""}
+          ${safeMsg ? `<div style="margin-top:4px; color:#5f6368; word-break:break-word;">${safeMsg}</div>` : ""}
         </div>
       </div>
     `;
@@ -549,6 +555,7 @@ function MapPage() {
 
     setShowInviteModal(false);
     pendingSpotRef.current = null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- L, statusLabel, toast from context
   }, [inviteText, STATUS]);
 
   const handleInviteCancel = React.useCallback(() => {
@@ -560,6 +567,34 @@ function MapPage() {
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       <div ref={mapRef} style={{ height: "100%", width: "100%" }} />
+      {!mapReady && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "#f1f5f9",
+            color: "#64748b",
+            fontSize: 14,
+            zIndex: 1,
+            padding: 24,
+            textAlign: "center",
+          }}
+          aria-live="polite"
+        >
+          {mapError ? (
+            <>
+              <p style={{ margin: 0, color: "#b91c1c" }}>{mapError}</p>
+              <p style={{ margin: "12px 0 0", fontSize: 12 }}>Add REACT_APP_GOOGLE_MAPS_API_KEY to .env</p>
+            </>
+          ) : (
+            "Loading map…"
+          )}
+        </div>
+      )}
       {/* Status Toggle - top right */}
       <div
         style={{

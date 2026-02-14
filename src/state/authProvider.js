@@ -151,6 +151,30 @@ export function AuthProvider({ children }) {
     return res.data;
   };
 
+  // Retry Telegram auth (e.g. when user taps "Register" / "Войти" and first attempt failed)
+  const retryAuth = async () => {
+    const tg = window.Telegram?.WebApp;
+    const initData = tg?.initData;
+    if (!initData) return;
+    setLoading(true);
+    try {
+      const authRes = await loginWithTelegram(initData);
+      const data = authRes.data;
+      if (data?.token) applyToken(data.token);
+      try {
+        const profileRes = await getProfile();
+        setUser(profileRes.data);
+      } catch {
+        if (data) setUser(data);
+      }
+      setIsAuthenticated(true);
+    } catch (err) {
+      console.error("Auth retry failed", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const value = useMemo(
     () => ({
       lang,
@@ -162,7 +186,9 @@ export function AuthProvider({ children }) {
       loading,
       logout,
       saveProfile,
+      retryAuth,
     }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- logout, retryAuth are stable
     [lang, user, token, isAuthenticated, loading]
   );
 

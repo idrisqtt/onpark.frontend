@@ -6,16 +6,6 @@ export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const timersRef = useRef(new Map());
 
-  const add = ({ message, type = "info", duration = 5000 }) => {
-    const id = Math.random().toString(36).slice(2);
-    setToasts((t) => [...t, { id, message, type }]);
-    if (duration > 0) {
-      const timer = setTimeout(() => remove(id), duration);
-      timersRef.current.set(id, timer);
-    }
-    return id;
-  };
-
   const clearTimer = (id) => {
     const timer = timersRef.current.get(id);
     if (timer) {
@@ -24,14 +14,24 @@ export function ToastProvider({ children }) {
     }
   };
 
-  const remove = (id) => {
+  const remove = React.useCallback((id) => {
     clearTimer(id);
     setToasts((t) => t.filter((x) => x.id !== id));
-  };
+  }, []);
+
+  const add = React.useCallback(({ message, type = "info", duration = 5000 }) => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((t) => [...t, { id, message, type }]);
+    if (duration > 0) {
+      const timer = setTimeout(() => remove(id), duration);
+      timersRef.current.set(id, timer);
+    }
+    return id;
+  }, [remove]);
 
   const update = (id, patch) => setToasts((t) => t.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
-  const value = useMemo(() => ({ add, remove, update }), []);
+  const value = useMemo(() => ({ add, remove, update }), [add, remove]);
 
   return (
     <ToastContext.Provider value={value}>
@@ -40,15 +40,6 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            style={{
-              maxWidth: 320,
-              padding: "10px 12px",
-              borderRadius: 10,
-              color: t.type === "error" ? "#b91c1c" : t.type === "success" ? "#065f46" : "#111",
-              background: "#fff",
-              border: `1px solid ${t.type === "error" ? "#fecaca" : t.type === "success" ? "#bbf7d0" : "#e5e7eb"}`,
-              boxShadow: "0 4px 16px rgba(0,0,0,0.15)",
-            }}
             style={{
               maxWidth: 320,
               padding: "10px 12px",

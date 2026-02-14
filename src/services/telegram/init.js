@@ -1,7 +1,11 @@
 import WebApp from "@twa-dev/sdk";
 
 export function ready() {
-  try { WebApp.ready(); } catch {}
+  try {
+    WebApp.ready();
+    WebApp.expand();
+    WebApp.enableClosingConfirmation(false);
+  } catch {}
 }
 
 export function getInitData() {

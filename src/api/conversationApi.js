@@ -6,8 +6,17 @@ import client from "./client";
  * (id, senderId, receiverId, createdAt, senderStatus, receiverStatus, unread, isNew, messages[]).
  */
 export async function listConversations() {
-  const res = await client.get("/conversations/mine");
-  return res.data || [];
+  try {
+    const res = await client.get("/conversations/mine");
+    return res.data || [];
+  } catch (err) {
+    if (err?.response?.status === 404) {
+      const fallback = await client.get("/conversations");
+      return Array.isArray(fallback.data) ? fallback.data : [];
+    }
+    if (err?.response?.status === 401) return [];
+    throw err;
+  }
 }
 
 /**
@@ -28,4 +37,30 @@ export async function sendMessage(targetId, text) {
   // Some backends may still return JSON on 200/204
   const conv = res.data || null;
   return { created: false, conversationId: conv?.id || targetId, conversation: conv };
+}
+
+/**
+ * Accept a request message.
+ * @param {string} conversationId
+ * @param {string} messageId
+ */
+export async function acceptRequest(conversationId, messageId) {
+  await client.post(`/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/accept`);
+}
+
+/**
+ * Decline a request message.
+ * @param {string} conversationId
+ * @param {string} messageId
+ */
+export async function declineRequest(conversationId, messageId) {
+  await client.post(`/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/decline`);
+}
+
+/**
+ * Mark conversation as read.
+ * @param {string} conversationId
+ */
+export async function markAsRead(conversationId) {
+  await client.post(`/conversations/${encodeURIComponent(conversationId)}/read`);
 }
